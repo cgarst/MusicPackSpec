@@ -88,6 +88,9 @@ class MpakPackage:
         }
         self.sync_files: dict[str, dict[str, Any]] = {}
         self.beats_files: dict[str, dict[str, Any]] = {}
+        # The bytes each sync or beat file had when it was read. A file that is not edited keeps them, so its size and
+        # hash stay what the manifest's `entries` say (re-serialising it would change both).
+        self._json_raw: dict[str, bytes] = {}
         # Newly added or replaced binary/text entries: entry_name -> bytes or source Path
         self.staged_entries: dict[str, bytes | Path] = {}
         self.deleted_entries: set[str] = set()
@@ -202,11 +205,13 @@ class MpakPackage:
             if rel in self._base_entries:
                 raw = self._read_raw_from_base(rel, MAX_JSON_AUX_BYTES, zf)
                 self.sync_files[rel] = json.loads(raw.decode("utf-8"))
+                self._json_raw[rel] = raw
 
         for rel in sorted(beats_paths):
             if rel in self._base_entries:
                 raw = self._read_raw_from_base(rel, MAX_JSON_AUX_BYTES, zf)
                 self.beats_files[rel] = json.loads(raw.decode("utf-8"))
+                self._json_raw[rel] = raw
 
     def _read_raw_from_base(
         self, entry: str, max_bytes: int | None = None, zf: zipfile.ZipFile | None = None
@@ -255,10 +260,12 @@ class MpakPackage:
         """Read an entry's bytes (for scores, text, or small files)."""
         if entry == "manifest.json":
             return json.dumps(self.manifest, indent=2, ensure_ascii=False).encode("utf-8")
-        if entry in self.sync_files:
-            return json.dumps(self.sync_files[entry], indent=2, ensure_ascii=False).encode("utf-8")
-        if entry in self.beats_files:
-            return json.dumps(self.beats_files[entry], indent=2, ensure_ascii=False).encode("utf-8")
+        for docs in (self.sync_files, self.beats_files):
+            if entry in docs:
+                raw = self._json_raw.get(entry)
+                if raw is not None and json.loads(raw.decode("utf-8")) == docs[entry]:
+                    return raw  # not edited: the file as it was
+                return json.dumps(docs[entry], indent=2, ensure_ascii=False).encode("utf-8")
         if entry in self.staged_entries:
             val = self.staged_entries[entry]
             return val if isinstance(val, bytes) else val.read_bytes()

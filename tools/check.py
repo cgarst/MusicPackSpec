@@ -39,12 +39,12 @@ def rule_errors_manifest(m):
     if len(all_ids) != len(set(all_ids)):
         errs.append("duplicate score or alternate ids")
     ids = [r["id"] for r in recs]
-    if len(ids) != len(set(ids)):
-        errs.append("duplicate recording ids")
+    stem_ids = [s["id"] for r in recs for s in r.get("stems", []) if isinstance(s, dict) and "id" in s]
+    if len(ids) + len(stem_ids) != len(set(ids + stem_ids)):
+        errs.append("duplicate recording or stem ids")
     for r in recs:
-        for k in ("syncFrom", "stemOf"):
-            if k in r and r[k] not in ids:
-                errs.append(f"{r['id']}.{k} names unknown recording {r[k]}")
+        if "syncFrom" in r and r["syncFrom"] not in ids:
+            errs.append(f"{r['id']}.syncFrom names unknown recording {r['syncFrom']}")
         for k in r.get("sync", {}):
             if k not in sids:
                 errs.append(f"{r['id']}.sync names unknown score {k}")
@@ -56,9 +56,11 @@ def rule_errors_manifest(m):
                 errs.append(f"{r['id']}.scoreTracks.{k}: names must have one name for each index")
         for w in r.get("without", []):
             t = next((x for x in recs if x["id"] == w), None)
-            if t is None:
+            if t is None and w not in stem_ids:
                 errs.append(f"{r['id']}.without names unknown recording {w}")
-            elif t.get("role") != "stem":
+            elif t is None and any(s.get("id") == w for s in r.get("stems", [])):
+                errs.append(f"{r['id']}.without names {w}, a stem of itself")
+            elif t is not None and t.get("role") != "stem":
                 errs.append(f"{r['id']}.without names {w}, which is not a stem")
         sids_src = [s["id"] for s in r.get("sources", []) if "id" in s]
         for s in r.get("sources", []):

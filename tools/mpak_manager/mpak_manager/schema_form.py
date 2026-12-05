@@ -664,9 +664,8 @@ class NodeEditorWidget(QTabWidget):
         for r in self.pkg.manifest.get("recordings", []):
             if not isinstance(r, dict):
                 continue
-            for k in ("syncFrom", "stemOf"):
-                if r.get(k) == old_id:
-                    r[k] = new_id
+            if r.get("syncFrom") == old_id:
+                r["syncFrom"] = new_id
             if isinstance(r.get("without"), list):
                 r["without"] = [new_id if x == old_id else x for x in r["without"]]
         for sdoc in self.pkg.sync_files.values():
@@ -697,7 +696,8 @@ class NodeEditorWidget(QTabWidget):
         has_sync = any(isinstance(r, dict) and score_id in r.get("sync", {}) for r in recs)
         has_alts = is_primary and bool(score_obj.get("alternates"))
         has_tracks = is_primary and any(
-            isinstance(r, dict) and (score_id in r.get("scoreTracks", {}) or "track" in r.get("stem", {}))
+            isinstance(r, dict) and (score_id in r.get("scoreTracks", {}) or "track" in r.get("stem", {})
+                                     or any(isinstance(s, dict) and "track" in s.get("stem", {}) for s in r.get("stems", [])))
             for r in recs
         )
 
@@ -724,6 +724,9 @@ class NodeEditorWidget(QTabWidget):
                             r["scoreTracks"].pop(score_id, None)
                         if isinstance(r.get("stem"), dict):
                             r["stem"].pop("track", None)
+                        for st in r.get("stems", []) if isinstance(r.get("stems"), list) else []:
+                            if isinstance(st, dict) and isinstance(st.get("stem"), dict):
+                                st["stem"].pop("track", None)
 
         if "externalPath" in score_obj and "path" not in score_obj:
             score_obj["sha256"] = new_hash

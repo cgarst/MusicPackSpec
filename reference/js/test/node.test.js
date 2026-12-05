@@ -18,7 +18,7 @@ function stage(name) {
   const m = JSON.parse(fs.readFileSync(path.join(dir, 'manifest.json'), 'utf8'));
   const put = (p, data) => { fs.mkdirSync(path.dirname(path.join(dir, p)), { recursive: true }); fs.writeFileSync(path.join(dir, p), data); };
   for (const t of m.scores) for (const x of [t, ...(t.alternates || [])]) put(x.path || x.externalPath, `dummy score for ${x.id} of ${name}\n`.repeat(50));
-  for (const r of m.recordings || []) for (const s of r.sources) if (s.type === 'file') put(s.path, Buffer.alloc(4096, 7));
+  for (const r of m.recordings || []) for (const s of [...r.sources, ...(r.stems || []).flatMap((st) => st.sources)]) if (s.type === 'file') put(s.path, Buffer.alloc(4096, 7));
   return dir;
 }
 
@@ -30,7 +30,8 @@ for (const name of examples) {
     assert.equal(r.manifest.format, 'mpak');
     assert.equal(await sha256(r.score), r.manifest.scores[0].sha256);
     for (const rec of r.manifest.recordings || []) {
-      if (rec.syncFrom || rec.stemOf) assert.ok(r.sync(rec.id), `sync resolves for ${rec.id}`);
+      if (rec.syncFrom) assert.ok(r.sync(rec.id), `sync resolves for ${rec.id}`);
+      for (const st of rec.stems || []) assert.ok(r.sync(st.id) || !Object.keys(rec.sync || {}).length, `a stem uses the sync of ${rec.id}`);
       for (const sid of Object.keys(rec.sync || {})) assert.ok(r.sync(rec.id, sid), `sync resolves for ${rec.id} and score ${sid}`);
     }
   });

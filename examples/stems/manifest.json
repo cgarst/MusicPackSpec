@@ -28,56 +28,52 @@
           "path": "audio/mix.ogg",
           "mime": "audio/ogg"
         }
-      ]
-    },
-    {
-      "id": "gtr1",
-      "role": "stem",
-      "stemOf": "mix",
-      "label": "Lead guitar",
-      "stem": {
-        "instrument": "guitar",
-        "track": 0,
-        "trackName": "Lead"
-      },
-      "sources": [
+      ],
+      "stems": [
         {
-          "type": "file",
-          "path": "audio/gtr1.ogg",
-          "mime": "audio/ogg"
-        }
-      ]
-    },
-    {
-      "id": "gtr2",
-      "role": "stem",
-      "stemOf": "mix",
-      "label": "Rhythm guitar",
-      "stem": {
-        "instrument": "guitar",
-        "track": 1,
-        "trackName": "Rhythm"
-      },
-      "sources": [
+          "id": "gtr1",
+          "label": "Lead guitar",
+          "stem": {
+            "instrument": "guitar",
+            "track": 0,
+            "trackName": "Lead"
+          },
+          "sources": [
+            {
+              "type": "file",
+              "path": "audio/gtr1.ogg",
+              "mime": "audio/ogg"
+            }
+          ]
+        },
         {
-          "type": "file",
-          "path": "audio/gtr2.ogg",
-          "mime": "audio/ogg"
-        }
-      ]
-    },
-    {
-      "id": "drums",
-      "role": "stem",
-      "stemOf": "mix",
-      "stem": {
-        "instrument": "drums"
-      },
-      "sources": [
+          "id": "gtr2",
+          "label": "Rhythm guitar",
+          "stem": {
+            "instrument": "guitar",
+            "track": 1,
+            "trackName": "Rhythm"
+          },
+          "sources": [
+            {
+              "type": "file",
+              "path": "audio/gtr2.ogg",
+              "mime": "audio/ogg"
+            }
+          ]
+        },
         {
-          "type": "file",
-          "path": "audio/drums.ogg",
-          "mime": "audio/ogg"
+          "id": "drums",
+          "stem": {
+            "instrument": "drums"
+          },
+          "sources": [
+            {
+              "type": "file",
+              "path": "audio/drums.ogg",
+              "mime": "audio/ogg"
+            }
+          ]
         }
       ]
     },

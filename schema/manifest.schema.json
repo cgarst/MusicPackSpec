@@ -194,21 +194,37 @@
           "description": "Ids of stems whose parts are not in this recording's audio (SPEC 8).",
           "items": { "$ref": "#/$defs/id" }
         },
-        "stemOf": { "$ref": "#/$defs/id" },
-        "stemsComplete": { "type": "boolean" },
-        "stem": {
-          "type": "object",
-          "properties": {
-            "instrument": { "type": "string" },
-            "track": { "type": "integer", "minimum": 0 },
-            "trackName": { "type": "string" }
-          }
-        }
+        "stemsComplete": { "type": "boolean", "description": "True when the stems add up to the whole mix (SPEC 8). Requires stems." },
+        "stems": {
+          "type": "array",
+          "minItems": 1,
+          "description": "The stem layer: the parts this recording was split into (SPEC 8).",
+          "items": { "$ref": "#/$defs/stemEntry" }
+        },
+        "stem": { "$ref": "#/$defs/stemInfo" }
       },
       "allOf": [
-        { "if": { "required": ["stemOf"] }, "then": { "properties": { "role": { "const": "stem" } } } },
-        { "dependentRequired": { "syncOffsetMs": ["syncFrom"] } }
+        { "if": { "required": ["stems"] }, "then": { "properties": { "role": { "not": { "const": "stem" } } } } },
+        { "dependentRequired": { "stemsComplete": ["stems"], "syncOffsetMs": ["syncFrom"] } }
       ]
+    },
+    "stemInfo": {
+      "type": "object",
+      "properties": {
+        "instrument": { "type": "string" },
+        "track": { "type": "integer", "minimum": 0 },
+        "trackName": { "type": "string" }
+      }
+    },
+    "stemEntry": {
+      "type": "object",
+      "required": ["id", "sources"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "label": { "type": "string" },
+        "sources": { "type": "array", "items": { "$ref": "#/$defs/source" } },
+        "stem": { "$ref": "#/$defs/stemInfo" }
+      }
     },
     "source": {
       "type": "object",

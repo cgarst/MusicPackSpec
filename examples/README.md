@@ -15,7 +15,7 @@ reference/js/bin/mpak.js pack <folder> out.mpak`. The tool sets the hashes of th
 | `alternate-sync` | The same YouTube video in two recordings, each with its own sync points for the score. |
 | `enriched` | The same file after a tool added an audio file (`derivedFrom`). It also carries an extension field (`x-example-app`, section 13.1). |
 | `embedded` | A Guitar Pro 7+ score whose own audio track is the recording (`embedded` source), with a YouTube fallback. |
-| `stems` | A mix with complete stems mapped to tracks, a backing track that shares the mix's sync with a 2-second offset, a source-less recording, and a third role. |
+| `stems` | A mix with a stem layer of complete stems mapped to tracks, a backing track that shares the mix's sync with a 2-second offset, a source-less recording, and a third role. |
 | `guitar-only` | Guitar-only audio with no mix, and its own sync. |
 | `pdf` | A PDF score with page and position sync, and a manual instrument tuning. |
 | `text` | A text score with line and column sync. |
@@ -25,4 +25,4 @@ reference/js/bin/mpak.js pack <folder> out.mpak`. The tool sets the hashes of th
 | `midi` | A MIDI file with tick sync. |
 | `alphatex` | An alphaTex score with bar sync. |
 | `abc` | An ABC notation score with line sync. |
-| `beats` | Beat files: a full mix with a beat grid and sections, a stem and a backing track that inherit it (the backing track through `syncFrom` with an offset), a second backing track that lists the stem it lacks in `without`, and a click track with its own grid. It also has the optional `genre` and `publisher`. |
+| `beats` | Beat files: a full mix with a beat grid and sections, a stem layer and a backing track that inherit it (the backing track through `syncFrom` with an offset), a second backing track that lists the stem it lacks in `without`, and a click track with its own grid. It also has the optional `genre` and `publisher`. |

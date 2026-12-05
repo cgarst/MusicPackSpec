@@ -46,10 +46,13 @@ export async function openMpakFile(p, opts = {}) {
 
 export const nodeHasher = () => { const h = crypto.createHash('sha256'); return { update: (u8) => h.update(u8), digest: () => h.digest('hex') }; };
 
+/** The sources of a recording and of the stems it holds (SPEC 8). */
+const recordingSources = (r) => [...(r.sources || []), ...(r.stems || []).flatMap((st) => st.sources || [])];
+
 /** Checks the sha256 of every audio file source, streaming each one. Returns the list of mismatch messages. */
 export async function audioHashWarnings(opened) {
   const out = [];
-  for (const r of opened.manifest.recordings || []) for (const s of r.sources || []) {
+  for (const r of opened.manifest.recordings || []) for (const s of recordingSources(r)) {
     if (s.type === 'file' && s.sha256 && opened.entries.includes(s.path) && await verifyAudioHash(opened, s, nodeHasher) === false) out.push(`audio sha256 mismatch: ${s.path}`);
   }
   return out;
@@ -84,7 +87,7 @@ export async function readDir(dir, { fixHashes = true } = {}) {
       const tp = x.path || x.externalPath;
       if (tp && files.has(tp)) x.sha256 = await sha256(files.get(tp));
     }
-    for (const r of manifest.recordings || []) for (const s of r.sources || [])
+    for (const r of manifest.recordings || []) for (const s of recordingSources(r))
       if (s.type === 'file' && files.has(s.path)) s.sha256 = await sha256(files.get(s.path));
   }
   for (const t of manifest.scores || []) for (const x of [t, ...(t.alternates || [])]) if (x.externalPath) files.delete(x.externalPath);

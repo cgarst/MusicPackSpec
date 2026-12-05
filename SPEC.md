@@ -52,7 +52,7 @@ supports. A writer SHOULD target the smallest profile that can hold its data.
 | **Playback** | Core, plus recordings, sync points and beat files | 7, 9 |
 | **Stems** | Playback, plus stems | 8 |
 
-A Core reader ignores `recordings` and sync files. A Playback reader plays stem recordings as ordinary recordings.
+A Core reader ignores `recordings` and sync files. A Playback reader plays a recording's own `sources` and ignores its `stems`.
 
 ## 3. Container
 
@@ -447,8 +447,9 @@ scores, with a way to switch between them inside the song.
 | `syncOffsetMs` | integer | no | Milliseconds added to the points and beats shared through `syncFrom`. May be negative. Section 9. |
 | `beats` | string | no | Archive path of this recording's beat file, under `beats/`. One for each recording, not for each score. See "Beat file". |
 | `scoreTracks` | object | no | Which tracks of each score the audio has or lacks: a map from a score `id` to `{ "omits": [...] }` or `{ "only": [...] }`. See "Tracks in a recording". |
-| `without` | string array | no | Ids of stems (recordings with role `stem`) whose parts are not in this recording's audio. Section 8. |
-| `stemOf`, `stem`, `stemsComplete` | | no | Section 8. |
+| `without` | string array | no | Ids of stems (the `stems` of a recording, or recordings with role `stem`) whose parts are not in this recording's audio. Section 8. |
+| `stems`, `stemsComplete` | | no | The stems of this recording. Section 8. |
+| `stem` | object | no | On a recording with role `stem`: what the stem is. Section 8. |
 
 ### Roles
 
@@ -456,7 +457,8 @@ scores, with a way to switch between them inside the song.
 
 - `original`: the released recording of the song.
 - `backing`: the song without the part being played.
-- `stem`: one part of a mix (section 8).
+- `stem`: one part of a mix that is a recording of its own, because it has no mix in the file or is not aligned with it
+  (section 8). The stems of a mix are not recordings: they are in the `stems` of the mix.
 - `alternate`: another version of the released recording, such as a remaster, a re-recording, or a second video of the same
   song. A reader treats it like `original`, but does not take it as the default over an `original`.
 - `solo`: a recording of the part that is played alone, such as an isolated instrument.
@@ -537,6 +539,10 @@ Other types are allowed. A source of any type MAY appear on any recording, inclu
 
 The first recording in `recordings` is the default. A reader uses it first, and a writer puts the recording it wants
 used first at the start of the list. There is no separate field for this.
+
+A recording whose `stemsComplete` is `true` (section 8) is played, by a reader that supports stems, as its stems together;
+its own `sources` are the full mix, which the reader offers as another way to play it. The default recording is
+still the first one: a writer that wants the stems used first puts the recording that holds them first.
 
 ### One source in several recordings
 
@@ -626,8 +632,9 @@ the named sections. A beat file is never required. A writer that did not measure
   1. If R has a `beats` entry, use that file. Its times are already on R's timeline.
   2. Otherwise, if R has `syncFrom`, find the beat file of that recording and add R's `syncOffsetMs` (default 0) to every
      `timeMs`.
-  3. Otherwise, if R has `stemOf`, find the beat file of that recording. Add no offset.
-  4. Otherwise R has no beat file.
+  3. Otherwise R has no beat file.
+
+  The stems of a recording (section 8) have no beat file of their own: they use the one of the recording that holds them.
 
   A chain that returns to a recording it already visited is invalid. A reader drops any beat or section whose `timeMs`
   ends up below 0.
@@ -640,44 +647,59 @@ the named sections. A beat file is never required. A writer that did not measure
 
 ## 8. Stems
 
-A stem is one part of a mix, such as one instrument. The stems of one split are time-aligned, and a reader plays them
-together.
+A stem is one part of a mix, such as one instrument. The stems of one split are time-aligned with each other and with the
+mix, and a reader plays them together. They are kept inside the recording they were split from, as its **stem layer**:
 
 ```json
-{ "id": "mix",  "role": "original", "stemsComplete": true, "sources": [ ... ] },
-{ "id": "gtr1", "role": "stem", "stemOf": "mix", "label": "Lead guitar",
-  "stem": { "instrument": "guitar", "track": 0, "trackName": "Lead" }, "sources": [ ... ] }
+{ "id": "mix", "role": "original", "label": "Full mix", "stemsComplete": true,
+  "sources": [ { "type": "youtube", "videoId": "dQw4w9WgXcQ" } ],
+  "stems": [
+    { "id": "gtr1", "label": "Lead guitar",
+      "stem": { "instrument": "guitar", "track": 0, "trackName": "Lead" }, "sources": [ ... ] },
+    { "id": "drums", "stem": { "instrument": "drums" }, "sources": [ ... ] }
+  ] }
 ```
 
 | Field | Meaning |
 |---|---|
-| `stemOf` | Id of the recording this stem was split from. Only with `role: "stem"`. The stem's audio is time-aligned with that recording (offset 0). Unless the stem has its own `sync`, it uses that recording's sync points. |
-| `stem.instrument` | Open vocabulary. Suggested: `guitar`, `bass`, `drums`, `vocals`, `keys`, `other`. |
-| `stem.track` | 0-based index into the primary score's track list (formats that list tracks only). |
-| `stem.trackName` | Optional. The name of that track, used as a check. |
-| `stemsComplete` | On the recording that the stems were split from: `true` when the stems add up to the whole mix. |
+| `stems` | On a recording: its stem layer, an array of one or more stems. The recording is the mix that they were split from. Not allowed on a recording with role `stem`. |
+| `stems[].id` | Unique in the file, among the ids of recordings and of stems (`without` names a stem by it). |
+| `stems[].label` | Optional display name. |
+| `stems[].sources` | The audio of the stem: the same forms as for a recording (section 7, "Sources"). |
+| `stems[].stem` | Optional. What the stem is: `instrument` (open vocabulary, suggested `guitar`, `bass`, `drums`, `vocals`, `keys`, `other`), `track` and `trackName` (below). |
+| `stemsComplete` | On a recording with `stems`: `true` when the stems add up to the whole mix. Not allowed without `stems`. |
 
-- **Guitar-only audio.** If the stem was split from a mix, give it `stemOf`. If there is no mix, leave out `stemOf` and
-  give the stem its own sync file.
+- **Alignment and sync.** A stem is time-aligned with the recording that holds it (offset 0) and has the same duration.
+  It has no `sync`, `beats` or `syncFrom` of its own: it uses the sync points and the beat file of that recording
+  (sections 7 and 9). The recording's own `sources` and the stems' share one timeline.
+- **Linking to the mix.** The link to the mix is the nesting. The stems have no `stemOf`. A stem reaches the mix's
+  YouTube video or other sources through the recording that holds it.
+- **Default.** A reader that supports stems plays a recording with `stemsComplete: true` as its stems together, each with
+  its own level, and offers the recording's `sources` as the full mix (section 7, "Default recording"). Without
+  `stemsComplete`, the stems do not add up to the mix, so the reader plays the recording's own `sources` and offers
+  the stems as additions. A reader that does not support stems plays the recording's `sources` and ignores `stems`.
+- **Guitar-only audio.** A stem that was split from a mix goes in that mix's `stems`. A stem with no mix in the file is a
+  recording with `role: "stem"` and `stem`, with its own sync file.
 - **One track per stem.** `stem.track` is a single index. A stem that mixes two tracks has no `track`, and a reader
   mutes nothing for it. A writer that wants per-track muting for those tracks splits them into separate stems.
 - **A split of each guitar track.** Use several stems with `instrument: "guitar"`, each with a different `track`.
-- **Track links.** `stem.track` is the index of the track in the order that the primary score file lists its tracks. If
-  `stem.trackName` is present and the track at that index has a different name, the reader looks for exactly one track
-  with that name and uses it. If it finds none or several, it ignores the link and mutes nothing, because a wrong mute is
-  worse than no mute. A reader MUST also ignore track links when the primary score's `sha256` does not match its file, and
-  when its format is `pdf`, `txt`, or `abc`. Track links apply to the primary score only. For another score a reader MAY
-  find the track by `stem.trackName` (section 6.3).
-- **Building a backing mix.** If the mix has `stemsComplete: true`, a reader MAY play all its stems except the ones
+- **Track links.** `stem.track` is the index of the track in the order that the primary score file lists its tracks
+  (0-based, for formats that list tracks only). If `stem.trackName` is present and the track at that index has a different
+  name, the reader looks for exactly one track with that name and uses it. If it finds none or several, it ignores the link
+  and mutes nothing, because a wrong mute is worse than no mute. A reader MUST also ignore track links when the primary
+  score's `sha256` does not match its file, and when its format is `pdf`, `txt`, or `abc`. Track links apply to the primary
+  score only. For another score a reader MAY find the track by `stem.trackName` (section 6.3).
+- **Building a backing mix.** If the recording has `stemsComplete: true`, a reader MAY play all its stems except the ones
   linked to the track being played. A separate `backing` recording is then optional.
-- **A stem that is not aligned with its parent.** Do not use `stemOf` for it. Give it `role: "stem"` and `stem`, and set
-  `syncFrom` to the mix, with a `syncOffsetMs` (section 9).
+- **A stem that is not aligned with its mix.** Do not put it in `stems`. Make it a recording with `role: "stem"` and `stem`,
+  and set `syncFrom` to the mix, with a `syncOffsetMs` (section 9).
 - **Backing tracks and stems (`without`).** A recording, usually a `backing` one, can list in `without` the ids of the
   stems whose parts its audio lacks. When the recording is the mix with those parts taken out, a reader MAY offer each
   listed stem as an addition, and play the recording and the chosen stems together, each with its own level. This gives
   a backing track for a player who wants to hear one of several parts of an instrument, with no full mix in the file.
   Rules:
-  - Every id MUST name another recording of the file whose role is `stem`. An id MUST NOT repeat.
+  - Every id MUST name a stem of the file: an entry of some recording's `stems`, or a recording whose role is `stem`. An id
+    MUST NOT repeat, and MUST NOT name a stem of the recording that lists it.
   - A listed stem MUST be time-aligned with the recording at offset 0: the two are played from the same position of
     their sources, so the stem's audio and the recording's audio line up when started together. A writer MUST NOT list a
     stem that would need an offset. A recording whose audio starts at another time than its stems' (for example with a
@@ -685,9 +707,8 @@ together.
   - `without` is about the audio. It does not say which tracks of a score are missing, which `scoreTracks` does
     (section 7). A recording MAY have both.
   - A reader that does not know `without` plays the recording as it is.
-- **Stems with no mix.** If the file has stems but no recording that they were split from, and the first
-  recording is one of those stems, the default is all of those stems played together.
-- The stems of one split share one timeline and one duration.
+- **Stems with no mix.** If the file has stems that are recordings of their own (role `stem`) and the first recording is
+  one of them, the default is all of those stems played together.
 
 ## 9. Sync
 
@@ -730,14 +751,16 @@ recording's `sync` field refers to it, under the `id` of the score:
   - `source` (optional): `tap`, `manual`, or `auto`. The default is `manual`.
   - `id` (optional).
   - the anchor fields for the anchor type, described below.
-- A recording with no sync file for a score, no `syncFrom`, and no `stemOf` has no sync data for that score. That is valid, and the score and recording
+- A recording with no sync file for a score and no `syncFrom` has no sync data for that score. That is valid, and the score and recording
   still travel together.
 - **Resolution.** To find the sync points of recording R for score S:
   1. If R has a `sync` entry for S, use that file. Its points are already on R's timeline.
   2. Otherwise, if R has `syncFrom`, find the points of that recording for S and add R's `syncOffsetMs` (default 0) to each
      `timeMs`.
-  3. Otherwise, if R has `stemOf`, find the points of that recording for S. Add no offset.
-  4. Otherwise R has no sync data for S.
+  3. Otherwise R has no sync data for S.
+
+  The stems of a recording (section 8) have no sync of their own: they use the points of the recording that holds them,
+  with no offset.
 
   Each step can lead to another recording, and the offsets along the chain add up. The chain is followed for one score at
   a time, so R can have its own file for one score and inherit the points for another. A chain that returns to a

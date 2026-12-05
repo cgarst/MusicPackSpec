@@ -25,12 +25,11 @@ test('syncFrom with syncOffsetMs shifts the shared points', async () => {
   assert.deepEqual(times(r.sync('b')), [2000, 3000, 4000]);
   assert.equal(r.sync('b').recording, 'b');
 });
-test('offsets add along a chain, stemOf adds none', async () => {
+test('offsets add along a chain, a stem adds none', async () => {
   const r = await syncBundle([
-    { id: 'a', role: 'original', sync: { main: 'sync/a.json' }, sources: [] },
+    { id: 'a', role: 'original', sync: { main: 'sync/a.json' }, sources: [], stems: [{ id: 's', sources: [] }] },
     { id: 'b', role: 'backing', syncFrom: 'a', syncOffsetMs: 1000, sources: [] },
     { id: 'c', role: 'backing', syncFrom: 'b', syncOffsetMs: 500, sources: [] },
-    { id: 's', role: 'stem', stemOf: 'a', sources: [] },
   ], { 'sync/a.json': [0, 1000] });
   assert.deepEqual(times(r.sync('c')), [1500, 2500]);
   assert.deepEqual(times(r.sync('s')), [0, 1000]);
@@ -42,13 +41,14 @@ test('a negative offset drops points below zero', async () => {
   ], { 'sync/a.json': [0, 1000, 2000] });
   assert.deepEqual(times(r.sync('b')), [500]);
 });
-test('own sync wins over stemOf; recordings without sync data resolve to null', async () => {
+test('a stem of a recording without sync data, and a recording without sync data, resolve to null', async () => {
   const r = await syncBundle([
     { id: 'a', role: 'original', sync: { main: 'sync/a.json' }, sources: [] },
-    { id: 's', role: 'stem', stemOf: 'a', sync: { main: 'sync/s.json' }, sources: [] },
-    { id: 'x', role: 'live', sources: [] },
+    { id: 's', role: 'stem', sync: { main: 'sync/s.json' }, sources: [] },
+    { id: 'x', role: 'live', sources: [], stems: [{ id: 'xs', sources: [] }] },
   ], { 'sync/a.json': [0, 1000], 'sync/s.json': [0, 1300] });
   assert.deepEqual(times(r.sync('s')), [0, 1300]);
+  assert.equal(r.sync('xs'), null);
   assert.equal(r.sync('x'), null);
 });
 test('rejects syncOffsetMs without syncFrom', async () => {
@@ -115,11 +115,10 @@ async function beatBundle(recordings, beatFiles) {
 const grid = (rec, t, extra = {}) => ({ version: 1, recording: rec, beats: t.map((timeMs) => ({ timeMs })), ...extra });
 const btimes = (f) => f.beats.map((x) => x.timeMs);
 
-test('a beat file is read, and shifted through syncFrom and not through stemOf', async () => {
+test('a beat file is read, and shifted through syncFrom, and a stem uses its recording\'s', async () => {
   const r = await beatBundle([
-    { id: 'a', role: 'original', beats: 'beats/a.json', sources: [] },
+    { id: 'a', role: 'original', beats: 'beats/a.json', sources: [], stems: [{ id: 's', sources: [] }] },
     { id: 'b', role: 'backing', syncFrom: 'a', syncOffsetMs: 2000, sources: [] },
-    { id: 's', role: 'stem', stemOf: 'a', sources: [] },
     { id: 'n', role: 'backing', sources: [] },
   ], { 'beats/a.json': grid('a', [0, 500, 1000], { sections: [{ name: 'Intro', timeMs: 0 }] }) });
   assert.deepEqual(r.warnings, []);

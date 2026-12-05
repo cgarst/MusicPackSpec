@@ -2,6 +2,17 @@
 
 ## Version 1
 
+- Changed how stems are kept (section 8): the stems of a mix are now its **stem layer**, a `stems` array inside the recording
+  they were split from, instead of recordings of their own with `stemOf`. `stemOf` is removed. A stem has an `id`, an optional
+  `label` and `stem` (`instrument`, `track`, `trackName`) and its `sources`; it has no `sync`, `beats` or `syncFrom` and uses
+  the sync points and the beat file of the recording that holds it. The link to the mix, and through it to its YouTube video or
+  other sources, is the nesting. `stemsComplete` stays on the mix and now requires `stems`. A recording with
+  `stemsComplete: true` is played by a reader that supports stems as its stems together, with its own `sources` as the full mix,
+  so the stems are the default without a list-order rule (section 7, "Default recording"); a reader that does not support
+  stems plays the mix. Stems that have no mix in the file, or are not aligned with it, stay recordings with `role: "stem"`.
+  `without` names a stem of any recording. Stem ids share one namespace with recording ids. The `stems` example and the `beats`
+  example use the new form, and the invalid cases for `stemOf` are replaced by cases for `stems`.
+
 - Added a number form of sync points (section 9.1, "Bar times"). For `anchorType` `bar`, `points` MAY be an array of bare
   numbers: the start of each played bar in seconds, as a service that publishes one time per bar returns them. The n-th number
   is the start of the n-th played bar, a list may be shorter than the score (it covers the first bars) and a longer list is

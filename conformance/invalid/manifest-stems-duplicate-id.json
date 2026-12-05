@@ -13,13 +13,17 @@
     {
       "id": "r1",
       "role": "original",
-      "sources": []
-    },
-    {
-      "id": "r2",
-      "role": "backing",
-      "stemOf": "r1",
-      "sources": []
+      "sources": [],
+      "stems": [
+        {
+          "id": "s",
+          "sources": []
+        },
+        {
+          "id": "s",
+          "sources": []
+        }
+      ]
     }
   ]
 }

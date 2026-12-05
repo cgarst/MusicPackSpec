@@ -85,7 +85,15 @@ def rule_errors_manifest(m: dict[str, Any]) -> list[ValidationIssue]:
         seen_sids.add(sid)
 
     rec_ids = [r.get("id") for r in recs if isinstance(r, dict)]
+    stem_ids = {
+        s.get("id")
+        for r in recs
+        if isinstance(r, dict) and isinstance(r.get("stems"), list)
+        for s in r["stems"]
+        if isinstance(s, dict)
+    }
     seen_rids: set[Any] = set()
+    seen_stem_ids: set[Any] = set()
     for i, r in enumerate(recs):
         if not isinstance(r, dict):
             continue
@@ -95,9 +103,16 @@ def rule_errors_manifest(m: dict[str, Any]) -> list[ValidationIssue]:
             issues.append(ValidationIssue("error", loc, f"duplicate recording id: {rid}"))
         seen_rids.add(rid)
 
-        for k in ("syncFrom", "stemOf"):
-            if k in r and r[k] not in rec_ids:
-                issues.append(ValidationIssue("error", loc, f"{rid}.{k} names unknown recording {r[k]}"))
+        if "syncFrom" in r and r["syncFrom"] not in rec_ids:
+            issues.append(ValidationIssue("error", loc, f"{rid}.syncFrom names unknown recording {r['syncFrom']}"))
+        for st in r.get("stems", []) if isinstance(r.get("stems"), list) else []:
+            if not isinstance(st, dict):
+                continue
+            if st.get("id") in rec_ids:
+                issues.append(ValidationIssue("error", loc, f"stem id {st.get('id')} is also a recording id"))
+            elif st.get("id") in seen_stem_ids:
+                issues.append(ValidationIssue("error", loc, f"duplicate stem id: {st.get('id')}"))
+            seen_stem_ids.add(st.get("id"))
         for k in r.get("sync", {}) if isinstance(r.get("sync"), dict) else {}:
             if k not in sids:
                 issues.append(ValidationIssue("error", f"{loc}/sync", f"{rid}.sync names unknown score {k}"))
@@ -116,9 +131,12 @@ def rule_errors_manifest(m: dict[str, Any]) -> list[ValidationIssue]:
                     )
         for w in r.get("without", []) if isinstance(r.get("without"), list) else []:
             t = next((x for x in recs if isinstance(x, dict) and x.get("id") == w), None)
-            if t is None:
+            nested = w in stem_ids
+            if t is None and not nested:
                 issues.append(ValidationIssue("error", loc, f"{rid}.without names unknown recording {w}"))
-            elif t.get("role") != "stem":
+            elif t is None and any(isinstance(x, dict) and x.get("id") == w for x in (r.get("stems") if isinstance(r.get("stems"), list) else [])):
+                issues.append(ValidationIssue("error", loc, f"{rid}.without names {w}, a stem of itself"))
+            elif t is not None and t.get("role") != "stem":
                 issues.append(ValidationIssue("error", loc, f"{rid}.without names {w}, which is not a stem"))
 
         sids_src = [s.get("id") for s in r.get("sources", []) if isinstance(s, dict) and "id" in s]

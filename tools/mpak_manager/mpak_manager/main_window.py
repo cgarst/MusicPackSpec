@@ -6,13 +6,15 @@ from pathlib import Path
 from typing import Any
 
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QAction, QColor, QKeySequence
+from PySide6.QtGui import QAction, QColor, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
+    QApplication,
     QFileDialog,
     QLabel,
     QListWidget,
     QListWidgetItem,
     QMainWindow,
+    QMenu,
     QMessageBox,
     QSplitter,
     QToolBar,
@@ -64,7 +66,14 @@ class MainWindow(QMainWindow):
         self.lbl_val_summary = QLabel("<b>Validation</b>")
         self.issues_list = QListWidget()
         self.issues_list.itemDoubleClicked.connect(self._on_issue_activated)
+        self.issues_list.setSelectionMode(QListWidget.SelectionMode.ExtendedSelection)
+        self.issues_list.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self.issues_list.customContextMenuRequested.connect(self._on_issues_context_menu)
+        copy_sc = QShortcut(QKeySequence.StandardKey.Copy, self.issues_list)
+        copy_sc.setContext(Qt.ShortcutContext.WidgetShortcut)
+        copy_sc.activated.connect(self._copy_selected_issues)
         self.lbl_arch_summary = QLabel()
+        self.lbl_arch_summary.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         self.lbl_arch_summary.setWordWrap(True)
 
         right_layout.addWidget(self.lbl_val_summary)
@@ -297,6 +306,29 @@ class MainWindow(QMainWindow):
             f"Entries: {len(entries)}<br>"
             f"Uncompressed size: {_fmt_bytes(total_bytes)}"
         )
+
+    def _copy_selected_issues(self) -> None:
+        items = self.issues_list.selectedItems()
+        if items:
+            QApplication.clipboard().setText("\n".join(i.text() for i in items))
+
+    def _on_issues_context_menu(self, pos: Any) -> None:
+        menu = QMenu(self.issues_list)
+        item = self.issues_list.itemAt(pos)
+        if item is not None and not item.isSelected():
+            self.issues_list.clearSelection()
+            item.setSelected(True)
+        act_copy = menu.addAction("Copy")
+        act_copy.setEnabled(bool(self.issues_list.selectedItems()))
+        act_all = menu.addAction("Copy All")
+        act_all.setEnabled(self.issues_list.count() > 0)
+        chosen = menu.exec(self.issues_list.viewport().mapToGlobal(pos))
+        if chosen is act_copy:
+            self._copy_selected_issues()
+        elif chosen is act_all:
+            QApplication.clipboard().setText(
+                "\n".join(self.issues_list.item(n).text() for n in range(self.issues_list.count()))
+            )
 
     def _on_issue_activated(self, item: QListWidgetItem) -> None:
         issue = item.data(Qt.ItemDataRole.UserRole)

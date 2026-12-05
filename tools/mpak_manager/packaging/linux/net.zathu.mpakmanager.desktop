@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=MPAK Manager
+Comment=Inspect, validate and edit Music Pack (.mpak) files
+Exec=mpak-manager %f
+Icon=net.zathu.mpakmanager
+Terminal=false
+Categories=AudioVideo;Audio;Music;
+MimeType=application/vnd.mpak+zip;

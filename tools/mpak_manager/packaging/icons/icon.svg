@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <rect x="40" y="40" width="432" height="432" rx="96" fill="#1f232b"/>
+  <!-- a pack: a box lid over a beamed pair of notes -->
+  <rect x="108" y="112" width="296" height="56" rx="16" fill="#ff7a1a"/>
+  <path d="M208 222 L352 198 L352 232 L208 256 Z" fill="#f4f1ea"/>
+  <rect x="208" y="238" width="22" height="128" fill="#f4f1ea"/>
+  <rect x="330" y="214" width="22" height="128" fill="#f4f1ea"/>
+  <ellipse cx="193" cy="368" rx="40" ry="30" fill="#f4f1ea" transform="rotate(-18 193 368)"/>
+  <ellipse cx="315" cy="344" rx="40" ry="30" fill="#f4f1ea" transform="rotate(-18 315 344)"/>
+</svg>

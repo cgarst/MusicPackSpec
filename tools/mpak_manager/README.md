@@ -10,7 +10,15 @@ Cross-platform native desktop GUI (Windows, macOS, Linux) for reading, inspectin
 - **Preserves extensions:** Unknown and `x-*` fields and extra archive entries are preserved verbatim on round-trip.
 - **Native media:** Built-in `QtMultimedia` audio playback for recordings, plus native `QtPdf` / text score preview.
 
-## Run
+## Install
+
+[Releases](https://github.com/cgarst/MusicPackSpec/releases) tagged `manager-v*` have a notarized DMG for macOS 14 or later (Apple silicon and Intel), a Windows installer (x64 and ARM64, not code signed) and an AppImage (x86_64 and ARM64). On Linux there is also a Flatpak:
+
+```bash
+flatpak install https://flatpak.zathu.net/net.zathu.mpakmanager.flatpakref
+```
+
+## Run from source
 
 ```bash
 cd tools/mpak_manager
@@ -25,3 +33,19 @@ mpak-manager                # or: python -m mpak_manager [path/to/song.mpak]
 ```bash
 PYTHONPATH=tools/mpak_manager QT_QPA_PLATFORM=offscreen tools/mpak_manager/.venv/bin/python -m unittest discover -s tools/mpak_manager/tests -v
 ```
+
+## Release
+
+`.github/workflows/manager-release.yml` builds every package. To try it without releasing, run it by hand from the Actions tab; the packages are workflow artifacts. To release, set the version in both `mpak_manager/__init__.py` (`APP_VERSION`) and `pyproject.toml`, then push the tag `manager-v<version>`.
+
+Repository secrets:
+
+| Secret | Contents |
+|---|---|
+| `DEVELOPER_ID_CERTIFICATE_P12` | The "Developer ID Application" certificate and key as `.p12`, base64 |
+| `DEVELOPER_ID_CERTIFICATE_PASSWORD` | Password of the `.p12` |
+| `ASC_KEY_ID`, `ASC_ISSUER_ID` | App Store Connect API key used for notarization |
+| `ASC_KEY_CONTENT` | The text of that key's `.p8` file |
+| `FLATPAK_REPO_TOKEN` | Fine-grained token with Contents read/write on `cgarst/zathu-flatpak` |
+
+A tag build fails without the Apple secrets. A manual run without them makes an ad-hoc signed macOS app. The packaging files are in [`packaging/`](packaging); a local build is `pip install -r packaging/requirements.txt && pyinstaller packaging/mpak-manager.spec`.

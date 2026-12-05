@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>net.zathu.mpakmanager</id>
+  <name>MPAK Manager</name>
+  <summary>Inspect, validate and edit Music Pack files</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+  <developer id="net.zathu">
+    <name>Zathu Software</name>
+  </developer>
+  <description>
+    <p>MPAK Manager reads, inspects, validates and edits Music Pack (.mpak) files: one song with its scores,
+    recordings and the sync points that align them.</p>
+  </description>
+  <launchable type="desktop-id">net.zathu.mpakmanager.desktop</launchable>
+  <url type="homepage">https://github.com/cgarst/MusicPackSpec</url>
+  <url type="bugtracker">https://github.com/cgarst/MusicPackSpec/issues</url>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="@VERSION@" date="@DATE@"/>
+  </releases>
+</component>

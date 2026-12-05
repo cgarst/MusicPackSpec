@@ -192,6 +192,11 @@ class MainWindow(QMainWindow):
         if dir_str:
             self.open_path(Path(dir_str))
 
+    def request_open(self, path: Path) -> None:
+        """Open a file the system asked for, after confirming unsaved changes."""
+        if self._confirm_discard():
+            self.open_path(path)
+
     def open_path(self, path: Path) -> None:
         try:
             pkg = MpakPackage.open(path)

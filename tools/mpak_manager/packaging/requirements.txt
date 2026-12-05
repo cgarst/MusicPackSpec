@@ -1,0 +1,7 @@
+# Pinned versions for release builds. pyproject.toml keeps the open ranges for development.
+PySide6==6.12.0
+jsonschema==4.26.0
+pypdf==7.2.0
+pyinstaller==6.22.3
+# PyInstaller needs Pillow to convert icons.
+pillow

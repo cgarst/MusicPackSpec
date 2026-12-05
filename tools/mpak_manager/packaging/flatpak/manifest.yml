@@ -1,0 +1,62 @@
+# Flatpak of MPAK Manager for the Zathu Flatpak repo (flatpak.zathu.net). Qt and PySide6 come from the PySide BaseApp.
+app-id: net.zathu.mpakmanager
+runtime: org.kde.Platform
+runtime-version: '6.11'
+sdk: org.kde.Sdk
+base: io.qt.PySide.BaseApp
+base-version: '6.11'
+command: mpak-manager
+cleanup-commands:
+  - /app/cleanup-BaseApp.sh
+finish-args:
+  - --share=ipc
+  - --share=network
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --socket=pulseaudio
+  - --device=dri
+  # Packs are opened and saved in place, also as directories, which single-file portal access cannot do.
+  - --filesystem=host
+modules:
+  - name: python-dependencies
+    buildsystem: simple
+    build-options:
+      # This manifest is for our own repo, so pip may download. Flathub would need pinned sources instead.
+      build-args:
+        - --share=network
+    build-commands:
+      - pip3 install --prefix=/app --no-cache-dir jsonschema==4.26.0 pypdf==7.2.0
+    sources: []
+
+  - name: mpak-manager
+    buildsystem: simple
+    build-commands:
+      - mkdir -p /app/share/mpak-manager
+      - cp -r tools/mpak_manager/mpak_manager schema /app/share/mpak-manager/
+      - python3 -m compileall -q /app/share/mpak-manager/mpak_manager
+      - |
+        printf '%s\n' '#!/bin/sh' 'PYTHONPATH=/app/share/mpak-manager exec python3 -m mpak_manager "$@"' > mpak-manager
+      - install -Dm755 mpak-manager /app/bin/mpak-manager
+      - install -Dm644 tools/mpak_manager/packaging/linux/net.zathu.mpakmanager.desktop /app/share/applications/net.zathu.mpakmanager.desktop
+      - install -Dm644 tools/mpak_manager/packaging/linux/net.zathu.mpakmanager.mime.xml /app/share/mime/packages/net.zathu.mpakmanager.xml
+      - |
+        version=$(sed -n 's/^APP_VERSION = "\(.*\)"/\1/p' tools/mpak_manager/mpak_manager/__init__.py)
+        sed "s/@VERSION@/$version/;s/@DATE@/$(date -u +%F)/" tools/mpak_manager/packaging/linux/net.zathu.mpakmanager.metainfo.xml > metainfo.xml
+      - install -Dm644 metainfo.xml /app/share/metainfo/net.zathu.mpakmanager.metainfo.xml
+      - install -Dm644 tools/mpak_manager/packaging/icons/icon.png /app/share/icons/hicolor/512x512/apps/net.zathu.mpakmanager.png
+      - install -Dm644 tools/mpak_manager/packaging/icons/icon.svg /app/share/icons/hicolor/scalable/apps/net.zathu.mpakmanager.svg
+      - install -Dm644 LICENSE /app/share/licenses/net.zathu.mpakmanager/LICENSE
+    sources:
+      - type: dir
+        path: ../../../..
+        skip:
+          - .git
+          - .flatpak-builder
+          - flatpak-build
+          - flatpak-repo
+          - reference
+          - site
+          - tools/mpak_manager/.venv
+          - tools/mpak_manager/build
+          - tools/mpak_manager/dist
+          - tools/mpak_manager/out

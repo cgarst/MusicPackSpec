@@ -24,6 +24,12 @@ function ctx(errs, base) {
   return (path, ok, msg) => { if (!ok) errs.push(`${base}${path}: ${msg}`); return ok; };
 }
 
+function checkProvenance(v, at, ck) {
+  if (!ck(at, isObj(v), 'must be an object')) return;
+  for (const k of ['method', 'tool', 'service', 'note']) if (k in v) ck(`${at}/${k}`, isStr(v[k]) && v[k].length >= 1, 'must be a non-empty string');
+  if ('date' in v) ck(`${at}/date`, isStr(v.date) && /^[0-9]{4}-[0-9]{2}-[0-9]{2}/.test(v.date), 'must be a date, YYYY-MM-DD');
+}
+
 function checkSource(s, at, ck) {
   if (!ck(at, isObj(s), 'must be an object')) return;
   ck(`${at}/type`, isStr(s.type) && s.type.length > 0, 'must be a non-empty string');
@@ -33,6 +39,7 @@ function checkSource(s, at, ck) {
   if ('sha256' in s) ck(`${at}/sha256`, isStr(s.sha256) && SHA.test(s.sha256), 'must be lowercase hex sha256');
   if ('size' in s) ck(`${at}/size`, isInt(s.size) && s.size >= 0, 'must be an integer >= 0');
   if ('derivedFrom' in s) ck(`${at}/derivedFrom`, isStr(s.derivedFrom) && ID.test(s.derivedFrom), 'must be an id');
+  if ('provenance' in s) checkProvenance(s.provenance, `${at}/provenance`, ck);
   if (s.type === 'embedded') {
     if ('score' in s) ck(`${at}/score`, isStr(s.score) && ID.test(s.score), 'must be a score id');
   } else if (s.type === 'file') {
@@ -58,6 +65,7 @@ function checkRecording(r, at, ck) {
   ck(`${at}/id`, isStr(r.id) && ID.test(r.id), 'is required and must be an id');
   ck(`${at}/role`, isStr(r.role) && r.role.length > 0, 'is required and must be a non-empty string');
   if ('label' in r) ck(`${at}/label`, isStr(r.label), 'must be a string');
+  if ('provenance' in r) checkProvenance(r.provenance, `${at}/provenance`, ck);
   if (ck(`${at}/sources`, Array.isArray(r.sources), 'is required and must be an array')) r.sources.forEach((s, i) => checkSource(s, `${at}/sources/${i}`, ck));
   if ('sync' in r && ck(`${at}/sync`, isObj(r.sync), 'must be an object mapping score ids to archive paths'))
     for (const [k, v] of Object.entries(r.sync)) {
@@ -76,6 +84,7 @@ function checkRecording(r, at, ck) {
       if (!ck(sat, isObj(st), 'must be an object')) return;
       ck(`${sat}/id`, isStr(st.id) && ID.test(st.id), 'is required and must be an id');
       if ('label' in st) ck(`${sat}/label`, isStr(st.label), 'must be a string');
+      if ('provenance' in st) checkProvenance(st.provenance, `${sat}/provenance`, ck);
       if (ck(`${sat}/sources`, Array.isArray(st.sources), 'is required and must be an array')) st.sources.forEach((s, j) => checkSource(s, `${sat}/sources/${j}`, ck));
       if ('stem' in st) checkStemInfo(st.stem, `${sat}/stem`, ck);
     });
@@ -110,6 +119,7 @@ function checkScore(t, at, ck) {
   if ('size' in t) ck(`${at}/size`, isInt(t.size) && t.size >= 0, 'must be an integer >= 0');
   if ('name' in t) ck(`${at}/name`, isStr(t.name), 'must be a string');
   if ('origin' in t) ck(`${at}/origin`, isStr(t.origin) && t.origin.length >= 1, 'must be a non-empty string');
+  if ('provenance' in t) checkProvenance(t.provenance, `${at}/provenance`, ck);
   if ('pages' in t) ck(`${at}/pages`, isInt(t.pages) && t.pages >= 1, 'must be an integer >= 1');
   if ('startPage' in t) ck(`${at}/startPage`, isInt(t.startPage) && t.startPage >= 1, 'must be an integer >= 1');
   if ('endPage' in t) ck(`${at}/endPage`, isInt(t.endPage) && t.endPage >= 1, 'must be an integer >= 1');

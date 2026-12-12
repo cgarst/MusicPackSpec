@@ -284,6 +284,7 @@ two arrangements (section 6.2).
 | `size` | integer | no | Size of the score file in bytes. See "Integrity" in section 4. |
 | `name` | string | no | The original file name, for display. |
 | `origin` | string | no | Where the score came from, as a name for people, such as a publisher, a service or an author. Scores of one file with the same `origin` can be shown as one entry (section 6.4). 1 or more characters. |
+| `provenance` | object | no | How the score came to be (section 6.5). |
 | `pages` | integer | no | Page count of the PDF file, for `pdf`. |
 | `startPage` | integer | no | 1-based first page of this song inside a multi-song PDF (`pdf` only). |
 | `endPage` | integer | no | 1-based last page of this song inside a multi-song PDF (`pdf` only, `>= startPage`, `<= pages`). |
@@ -432,6 +433,36 @@ scores, with a way to switch between them inside the song.
 - **Merging.** When a reader merges a file into a song it already has (section 6.2), it MAY keep each score's `origin`. Scores
   from different files with the same `origin` are not thereby one set: a reader groups the scores of one file.
 
+### 6.5 Provenance: where a score, recording, stem or source came from
+
+`provenance` is an optional object that says how a thing came to be in the file. It MAY appear on a score (section 6), a
+recording (section 7), a stem of a recording's stem layer (section 8) and a source of a recording or a stem (section 7,
+"Sources"). A source is the most precise place, because one recording can have a `youtube` source from a service and a
+`file` source that software made from it.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `method` | string | How it came to be. An open vocabulary. Suggested values: `supplied` (a file the person provided, such as their own), `downloaded` (fetched from a web page or a service), `service` (taken from a service that the person has an account with), `generated` (made by software, such as stems split by a model or a score transcribed by software), `converted` (changed from another file of the same content), `authored` (written or typed by a person), `recorded` (recorded by a person), `embedded` (carried inside a score file). 1 or more characters. |
+| `tool` | string | The software that made it, with its version or model when known, such as `Demucs htdemucs_6s`. 1 or more characters. |
+| `service` | string | The name of the site or service it came from, as a name for people, like `origin` (section 6.4). 1 or more characters. |
+| `date` | string | When, as `YYYY-MM-DD`, optionally followed by a time. |
+| `note` | string | Anything else for people to read. 1 or more characters. |
+
+- **Informational.** A reader MUST NOT change how it reads, plays or syncs anything because of `provenance`, MUST NOT reject
+  or hide a score, recording or stem because of it, and MUST NOT make a network request from it (section 10, rule 1). A
+  reader MAY show it to people.
+- **A claim, not proof.** `provenance` is what the writer says. It is not verified, and it is not a statement of rights
+  (section 14).
+- **No addresses.** The object has no field for a web address, and a writer MUST NOT put an address, an access token or any
+  other credential in `note` or in any of its fields. Name the service in `service`.
+- **Generated material.** A writer that writes audio or a score that software made SHOULD write `method: "generated"`, and
+  `tool` when it knows it, so that a reader can tell generated stems from stems that a person provided.
+- **Which one applies.** `provenance` on a recording is the default for the sources and stems it holds that have none of
+  their own. It is a hint for people, so a reader does not have to merge them.
+- **Merging and copying.** A reader that rewrites a file SHOULD keep `provenance` (section 13), and a writer that makes a new
+  file from an existing one (section 11, "Enrichment") SHOULD add `provenance` to what it adds.
+- **Older readers** ignore `provenance` (section 10).
+
 ## 7. Recordings
 
 `recordings` is an ordered array. Each entry is one recording: one performance, in one or more forms (the `sources`).
@@ -441,6 +472,7 @@ scores, with a way to switch between them inside the song.
 | `id` | string | yes | Unique in the file. 1 to 64 of `A-Z a-z 0-9 _ -`. |
 | `role` | string | yes | What the recording is (below). |
 | `label` | string | no | Display name. |
+| `provenance` | object | no | How the recording came to be (section 6.5). |
 | `sources` | array | yes | Ordered forms of this recording. May be empty. |
 | `sync` | object | no | Archive paths of this recording's sync files, one for each score: a map from a score `id` to a path. Section 9. |
 | `syncFrom` | string | no | Id of a recording whose sync points and beat file this one shares, for each score that has no `sync` entry here, and when this recording has no `beats` entry. |
@@ -508,6 +540,7 @@ Every source has a `type`. A source can also have these optional fields:
 - `sha256`: the hash of the audio bytes.
 - `size`: the size of the audio file in bytes (see "Integrity" in section 4).
 - `derivedFrom`: the `id` of another source of the same recording that this one was made from.
+- `provenance`: how the source came to be (section 6.5).
 
 | `type` | Extra fields | Meaning |
 |---|---|---|
@@ -665,6 +698,7 @@ mix, and a reader plays them together. They are kept inside the recording they w
 | `stems` | On a recording: its stem layer, an array of one or more stems. The recording is the mix that they were split from. Not allowed on a recording with role `stem`. |
 | `stems[].id` | Unique in the file, among the ids of recordings and of stems (`without` names a stem by it). |
 | `stems[].label` | Optional display name. |
+| `stems[].provenance` | Optional. How the stem came to be (section 6.5). A stem that software split from the mix SHOULD say `method: "generated"`. |
 | `stems[].sources` | The audio of the stem: the same forms as for a recording (section 7, "Sources"). |
 | `stems[].stem` | Optional. What the stem is: `instrument` (open vocabulary, suggested `guitar`, `bass`, `drums`, `vocals`, `keys`, `other`), `track` and `trackName` (below). |
 | `stemsComplete` | On a recording with `stems`: `true` when the stems add up to the whole mix. Not allowed without `stems`. |
@@ -966,6 +1000,8 @@ A writer:
    of a different song (section 4, "Pack identity").
 10. SHOULD write the list of bar times (section 9.1) only for a list of one time per played bar, and SHOULD write
     `revisionId` and `videoId` when it knows them.
+11. SHOULD write `provenance` (section 6.5) for audio and scores that software made, and for files it added from a source, and
+    MUST NOT put an address or a credential in it.
 
 ### Changing a score
 
@@ -1069,7 +1105,8 @@ file without a new version and without breaking other readers.
 - **Copyright.** A `.mpak` file can contain a score and recordings that belong to other people. This specification grants
   no right to them. Writers and distributors are responsible for having the right to include what they include. A file
   can refer to a recording (`youtube`, `url`, `external`) instead of carrying it. A writer SHOULD do that when it does
-  not hold the rights to the audio.
+  not hold the rights to the audio. `provenance` (section 6.5) records where something came from, as the writer says. It is
+  not a grant or a statement of rights.
 - **Patents.** The authors will not assert patent claims against an implementation of this specification as published.
 - **Names.** "Music Pack" and the `.mpak` extension may be used freely to describe files and software that follow
   this specification.

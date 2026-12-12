@@ -2,6 +2,15 @@
 
 ## Version 1
 
+- Added `provenance` (section 6.5): an optional object that says how a score, a recording, a stem or a source came to be, with
+  `method` (an open vocabulary: `supplied`, `downloaded`, `service`, `generated`, `converted`, `authored`, `recorded`, `embedded`),
+  `tool`, `service`, `date` and `note`. It is informational: a reader changes nothing, rejects nothing and makes no network
+  request because of it. It has no field for a web address, and a writer must not put an address or a credential in it. A stem
+  that software split from a mix SHOULD say `method: "generated"` and its `tool`, so that generated stems can be told from
+  stems that a person provided (section 8). Writers SHOULD write it for what software made and for files they add (section
+  11). Optional and ignorable by older readers, so there is no new version. Added the example `provenance` and five invalid
+  cases.
+
 - Changed how stems are kept (section 8): the stems of a mix are now its **stem layer**, a `stems` array inside the recording
   they were split from, instead of recordings of their own with `stemOf`. `stemOf` is removed. A stem has an `id`, an optional
   `label` and `stem` (`instrument`, `track`, `trackName`) and its `sources`; it has no `sync`, `beats` or `syncFrom` and uses

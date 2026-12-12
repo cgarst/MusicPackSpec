@@ -1,0 +1,27 @@
+{
+  "format": "mpak",
+  "version": 1,
+  "scores": [
+    {
+      "id": "main",
+      "path": "score/a.pdf",
+      "format": "pdf",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+    }
+  ],
+  "recordings": [
+    {
+      "id": "r",
+      "role": "original",
+      "sources": [
+        {
+          "type": "url",
+          "url": "https://example.com/a.mp3",
+          "provenance": {
+            "tool": 5
+          }
+        }
+      ]
+    }
+  ]
+}

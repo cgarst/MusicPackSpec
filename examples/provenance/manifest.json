@@ -1,0 +1,109 @@
+{
+  "format": "mpak",
+  "version": 1,
+  "song": {
+    "title": "Example Song",
+    "artist": "Example Artist"
+  },
+  "scores": [
+    {
+      "id": "main",
+      "path": "score/example.gp5",
+      "format": "gp5",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "origin": "Example Tab Site",
+      "provenance": {
+        "method": "downloaded",
+        "service": "Example Tab Site",
+        "date": "2026-12-11"
+      }
+    }
+  ],
+  "recordings": [
+    {
+      "id": "mix",
+      "role": "original",
+      "label": "Full mix",
+      "stemsComplete": true,
+      "provenance": {
+        "method": "supplied",
+        "note": "The person's own recording"
+      },
+      "sources": [
+        {
+          "type": "file",
+          "id": "mix-file",
+          "path": "audio/mix.m4a",
+          "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+          "provenance": {
+            "method": "supplied"
+          }
+        },
+        {
+          "type": "youtube",
+          "videoId": "dQw4w9WgXcQ",
+          "provenance": {
+            "method": "service",
+            "service": "YouTube"
+          }
+        }
+      ],
+      "stems": [
+        {
+          "id": "guitar",
+          "label": "Guitar",
+          "stem": {
+            "instrument": "guitar"
+          },
+          "provenance": {
+            "method": "generated",
+            "tool": "Demucs htdemucs_6s",
+            "date": "2026-12-11"
+          },
+          "sources": [
+            {
+              "type": "file",
+              "path": "audio/stems/guitar.m4a",
+              "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+            }
+          ]
+        },
+        {
+          "id": "drums",
+          "label": "Drums",
+          "stem": {
+            "instrument": "drums"
+          },
+          "provenance": {
+            "method": "generated",
+            "tool": "Demucs htdemucs_6s",
+            "date": "2026-12-11"
+          },
+          "sources": [
+            {
+              "type": "file",
+              "path": "audio/stems/drums.m4a",
+              "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "backing",
+      "role": "backing",
+      "label": "Backing track",
+      "provenance": {
+        "method": "supplied",
+        "note": "Bought from the band"
+      },
+      "sources": [
+        {
+          "type": "file",
+          "path": "audio/backing.m4a",
+          "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+        }
+      ]
+    }
+  ]
+}

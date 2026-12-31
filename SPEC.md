@@ -24,6 +24,7 @@ The key words MUST, MUST NOT, SHOULD, SHOULD NOT, and MAY have the meanings defi
 12. [Security](#12-security)
 13. [Versioning and extensions](#13-versioning-and-extensions)
 14. [Copyright, patents, names](#14-copyright-patents-names)
+15. [Rigs and tone changes](#15-rigs-and-tone-changes)
 
 ## 1. Goals and non-goals
 
@@ -51,6 +52,7 @@ supports. A writer SHOULD target the smallest profile that can hold its data.
 | **Core** | Container, manifest, song metadata, the score | 3 to 6 |
 | **Playback** | Core, plus recordings, sync points and beat files | 7, 9 |
 | **Stems** | Playback, plus stems | 8 |
+| **Rigs** | Core, plus rigs and tone changes, on their own or with any profile above | 15 |
 
 A Core reader ignores `recordings` and sync files. A Playback reader plays a recording's own `sources` and ignores its `stems`.
 
@@ -66,6 +68,7 @@ score/<name>      the score files, byte for byte as supplied (a score that uses 
 audio/<name>      optional audio files
 sync/<name>.json  optional sync files (section 9)
 beats/<name>.json optional beat files (section 7, "Beat file")
+rig/<name>        optional amplifier captures of the rigs (section 15)
 x-<name>/...      optional extension files of one application (section 13.1)
 ```
 
@@ -163,6 +166,7 @@ directory form and a `.mpak` file with the same entries are the same pack. Rules
 | `song` | object | no | Section 5. It can be empty or absent. |
 | `scores` | array | yes | One or more scores of the song. The first is the primary score. Section 6. |
 | `recordings` | array | no | Section 7. |
+| `rigs` | array | no | Guitar sounds for the song: amplifier captures and effects. Section 15. |
 | `entries` | object | no | Size and hash of the archive entries that the manifest names by path only (sync files and beat files). See "Integrity". |
 
 Other fields are allowed. A reader MUST ignore a field it does not know. A field that is private to an application SHOULD start with
@@ -290,6 +294,7 @@ two arrangements (section 6.2).
 | `endPage` | integer | no | 1-based last page of this song inside a multi-song PDF (`pdf` only, `>= startPage`, `<= pages`). |
 | `instruments` | object array | no | Instruments the score is for, with their tunings. See below. Informational. |
 | `alternates` | array | no | Alternate scores that use this score's sync points. Section 6.3. |
+| `toneChanges` | object array | no | Where in the score the tone to play changes. Section 15.4. |
 
 - At least one score is required. A file with only recordings and sync is not valid, because sync points need a score to anchor to.
 - A score MUST have either `path` or `externalPath`, and MUST NOT have both. `externalPath` is allowed only when `format`
@@ -1018,7 +1023,9 @@ edits a score file in an existing pack has to keep that mark true. A writer that
    primary score's sync only while it still lines up with that score. If an edit to a score breaks that, the alternate
    is no longer an alternate and the writer MUST remove it from `alternates`, or turn it into a score of its own.
 4. MUST NOT apply `stem.track` links to a changed primary score unless the track order is unchanged.
-5. MUST update or remove each recording's `scoreTracks` entry for a changed score when the edit adds, removes, or reorders
+5. MUST confirm that a changed score's `toneChanges` (section 15.4) still name the right bars, or remove them, as for sync
+   points (item 2).
+6. MUST update or remove each recording's `scoreTracks` entry for a changed score when the edit adds, removes, or reorders
    tracks, the same as for item 4. An entry whose `names` no longer match is ignored by readers, but a writer MUST NOT
    rely on that.
 
@@ -1062,6 +1069,8 @@ A reader MUST protect against:
 - **Remote content.** `url` and `youtube` sources load third-party content. Load them only when the user asks (section 10),
   and prefer `https`. An `http` source is not encrypted or authenticated, so a reader SHOULD tell the user before it loads
   one, and MAY refuse it.
+- **Captures.** A capture is data from a stranger. Parse it with limits, do not run anything from it, and a reader MAY
+  refuse one over 32 MiB.
 - **Hash mismatch.** A `sha256` that does not match is a warning, not proof of tampering. A hash is not a signature, and
   it does not show who wrote the file.
 
@@ -1106,8 +1115,141 @@ file without a new version and without breaking other readers.
   no right to them. Writers and distributors are responsible for having the right to include what they include. A file
   can refer to a recording (`youtube`, `url`, `external`) instead of carrying it. A writer SHOULD do that when it does
   not hold the rights to the audio. `provenance` (section 6.5) records where something came from, as the writer says. It is
-  not a grant or a statement of rights.
+  not a grant or a statement of rights. The same applies to the amplifier captures of a rig (section 15): many are
+  offered on terms that do not allow passing them on.
 - **Patents.** The authors will not assert patent claims against an implementation of this specification as published.
 - **Names.** "Music Pack" and the `.mpak` extension may be used freely to describe files and software that follow
   this specification.
 - **Media type.** This specification uses `application/vnd.mpak+zip` provisionally. The type is not registered.
+
+## 15. Rigs and tone changes
+
+A **rig** is a set of guitar sounds (**tones**): for each, an amplifier capture and the effects around it, such as a
+clean, a rhythm and a lead sound for one song or one player. **Tone changes** say where in a score a player changes
+between them. Both are optional, and each is useful without the other. A reader that does not support them ignores the
+`rigs` field and the `toneChanges` field (section 10), and the file is otherwise unchanged.
+
+### 15.1 Rigs
+
+`rigs` is an optional array in the manifest. Each item is a rig. When there are several, the first is the one to offer.
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `id` | string | yes | Identifier, unique among the rigs of the file (same character rules as recording ids). |
+| `name` | string | yes | Name for display, 1 or more characters. |
+| `tones` | object array | yes | One or more tones (section 15.2). |
+| `provenance` | object | no | How the rig came to be (section 6.5). |
+
+```json
+"rigs": [{
+  "id": "live", "name": "Live",
+  "tones": [{
+    "role": "rhythm", "name": "Rhythm",
+    "amp": { "format": "nam", "path": "rig/high-gain.nam", "size": 294000, "sha256": "..." },
+    "driveDb": 3, "levelDb": 0, "gateDb": -60,
+    "pre": [{ "type": "compressor", "params": { "thresholdDb": -24, "ratio": 4 } }],
+    "post": [{ "type": "delay", "on": false, "params": { "leftMs": 375, "rightMs": 500, "mix": 0.25 } }]
+  }]
+}]
+```
+
+A rig holds only what makes the sound. It does not hold audio devices, buffer sizes, input calibration, output volumes
+or the player's tuning: those belong to the person playing and their equipment.
+
+### 15.2 Tones
+
+The signal goes through `gateDb`, then `driveDb`, then the `pre` effects, the `amp`, `levelDb` and the `post` effects.
+A pitch shift for tuning, if a reader has one, comes before all of these.
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `role` | string | yes | What the tone is for. An open vocabulary. Defined: `clean`, `rhythm`, `lead`. Tone changes name a role (section 15.4). When several tones of a rig have one role, a reader uses the first. |
+| `name` | string | no | Name for display, 1 or more characters. |
+| `amp` | object | no | The amplifier capture (below). Without it the signal goes from `pre` to `post` directly. |
+| `gateDb` | number, at most 0 | no | Threshold of the noise gate on the calibrated input, in dBFS. Default -60. |
+| `driveDb` | number | no | Gain into the effects and the amplifier, after calibration. More is more drive. Default 0. |
+| `levelDb` | number | no | Gain after the amplifier, after any loudness matching that the reader applies between captures. Default 0. |
+| `pre` | object array | no | Effects before the amplifier, in order. Mono. |
+| `post` | object array | no | Effects after the amplifier, in order. They can be stereo. |
+
+`amp` describes a capture that the archive holds, under `rig/`.
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `format` | string | yes | Format of the capture. An open vocabulary. Defined: `nam` (a Neural Amp Modeler `.nam` file). A reader that does not know the value treats the tone as having no `amp`, and says so. |
+| `path` | string | yes | Archive path of the capture, under `rig/`. Several tones can name one file. |
+| `sha256` | string | yes | Lowercase hex SHA-256 of the file. A mismatch is a warning, as for a score. |
+| `size` | integer | no | Size of the file in bytes (section 4, "Integrity"). |
+| `name` | string | no | Name for display, 1 or more characters. |
+| `provenance` | object | no | Where the capture came from (section 6.5). |
+
+A capture SHOULD include the speaker cabinet: this specification defines no separate cabinet response. A file MAY carry
+a rig without its captures, by leaving out `amp`, so that the reader's own captures can be chosen.
+
+### 15.3 Effects
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `type` | string | yes | The effect. An open vocabulary; the defined values are below. A reader MUST skip an effect whose type it does not have, passing the signal through, and SHOULD tell the user. |
+| `on` | boolean | no | `false` for an effect that is in the chain but bypassed. Default `true`. |
+| `params` | object | no | Numbers by name. A parameter that is left out takes its default. A reader ignores a parameter it does not know and clamps a value to its range. |
+
+The parameters describe the effect. Two readers that follow them need not sound identical.
+
+| `type` | Parameters: name (range, default) | Notes |
+|---|---|---|
+| `compressor` | `thresholdDb` (-60 to 0, -24), `ratio` (1 to 20, 4), `attackMs` (0.5 to 100, 10), `releaseMs` (10 to 1000, 100), `makeupDb` (0 to 24, 0) | |
+| `eq` | `bassDb`, `midDb`, `trebleDb` (each -18 to 18, 0) | Low shelf near 120 Hz, peak near 750 Hz, high shelf near 3500 Hz. |
+| `chorus` | `rateHz` (0.1 to 8, 1.5), `depthMs` (0 to 8, 1), `mix` (0 to 1, 0.5) | |
+| `flanger` | `rateHz` (0.05 to 5, 0.25), `depthMs` (0 to 2.9, 2), `feedback` (-0.95 to 0.95, 0.5), `mix` (0 to 1, 0.5) | |
+| `phaser` | `rateHz` (0.05 to 8, 0.5), `feedback` (0 to 0.9, 0.5), `mix` (0 to 1, 0.5) | |
+| `tremolo` | `rateHz` (0.5 to 15, 5), `depth` (0 to 1, 0.5) | |
+| `delay` | `leftMs`, `rightMs` (each 20 to 1500, 375), `feedback` (0 to 0.9, 0.35), `mix` (0 to 1, 0.25) | A delay time for each side. |
+| `tapeDelay` | `timeMs` (20 to 1500, 375), `feedback` (0 to 0.9, 0.35), `drive` (0 to 4, 0.2), `mix` (0 to 1, 0.25) | |
+| `pingPong` | `timeMs` (20 to 1500, 375), `feedback` (0 to 0.9, 0.35), `mix` (0 to 1, 0.25) | Stereo: `post` only. |
+| `reverb` | `size` (0 to 1, 0.5), `damping` (0 to 1, 0.5), `mix` (0 to 1, 0.25) | Stereo: `post` only. |
+
+`mix` is the share of the effected signal: 0 is the dry signal alone.
+
+### 15.4 Tone changes
+
+A score (section 6) MAY have `toneChanges`: an array of the places where the tone to play changes.
+
+```json
+"toneChanges": [{ "bar": 0, "role": "clean" }, { "bar": 32, "role": "rhythm" }, { "bar": 48, "role": "lead" }]
+```
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `bar` | integer, 0 or more | yes | 0-based index in the score's master bar list (section 9.1). The tone applies from the start of this bar. |
+| `role` | string | yes | The role to change to (section 15.2). |
+
+- Items are in ascending `bar` order, and each `bar` appears once. A tone holds until the next item. Before the first
+  item a reader makes no change of its own.
+- A bar that is played again, in a repeat, takes the same tone every time.
+- They apply to the score formats whose anchor type is `bar` (section 9.1). A reader ignores them on other formats.
+- They name a role and not a rig, so they work with any rig, the file's or the reader's own. A reader that has no tone
+  for a role keeps the tone it has.
+- An alternate (section 6.3) that has no `toneChanges` uses its parent's.
+- A reader MUST ignore them when the score's `sha256` does not match its file.
+
+### 15.5 Rig files
+
+A rig can be shared without a song. A **rig file** (extension `.mrig`, media type `application/vnd.mrig+zip`,
+provisional) is a ZIP archive with the container rules of section 3:
+
+```
+rig.json      { "format": "mrig", "version": 1, "rigs": [ ... ] }
+rig/<name>    the captures that the rigs name
+```
+
+`rigs` has the form of section 15.1 and holds at least one rig. A rig with one tone is how a single sound is shared.
+`rig.json` is at most 1 MiB, and `generator` (section 4) MAY be present. Its JSON Schema is `schema/rig.schema.json`.
+Sections 12 and 13 apply to a rig file as they do to a pack.
+
+### 15.6 Importing and sharing
+
+- A reader MUST NOT replace a person's own rig or change the sound they are using because a file holds a rig. It MAY
+  offer to add the rig.
+- A writer SHOULD include rigs or captures only when the person asks for it. A capture often has terms that limit passing
+  it on (section 14).

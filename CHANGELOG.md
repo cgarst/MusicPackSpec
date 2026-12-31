@@ -2,6 +2,12 @@
 
 ## Version 1
 
+- Added rigs and tone changes (section 15). `rigs` in the manifest holds guitar sounds: tones with a `role` (`clean`,
+  `rhythm`, `lead`), an amplifier capture under `rig/` (`nam`) and the effects before and after it, with the effect
+  types and their parameters defined. `toneChanges` on a score says at which bar to change role. A rig file (`.mrig`,
+  `rig.json` plus captures, `schema/rig.schema.json`) shares a rig without a song. Optional and ignorable by older
+  readers, so there is no new version. Added the examples `rig` and `rig-file.json` and eight invalid cases.
+
 - Added `provenance` (section 6.5): an optional object that says how a score, a recording, a stem or a source came to be, with
   `method` (an open vocabulary: `supplied`, `downloaded`, `service`, `generated`, `converted`, `authored`, `recorded`, `embedded`),
   `tool`, `service`, `date` and `note`. It is informational: a reader changes nothing, rejects nothing and makes no network

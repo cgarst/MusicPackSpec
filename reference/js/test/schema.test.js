@@ -5,8 +5,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { manifestSchemaErrors, syncSchemaErrors, beatsSchemaErrors, validateManifest, validateSync, validateBeats } from '../src/core/index.js';
-import { manifestSchemaErrorsAjv, syncSchemaErrorsAjv, beatsSchemaErrorsAjv } from '../src/node/schema.js';
+import { manifestSchemaErrors, syncSchemaErrors, beatsSchemaErrors, validateManifest, validateSync, validateBeats, rigSchemaErrors, validateRig } from '../src/core/index.js';
+import { manifestSchemaErrorsAjv, syncSchemaErrorsAjv, beatsSchemaErrorsAjv, rigSchemaErrorsAjv } from '../src/node/schema.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 const load = (p) => JSON.parse(fs.readFileSync(p, 'utf8'));
@@ -26,11 +26,29 @@ test('every example is valid, by the hand-written validator and by the schemas',
   for (const [n, s, f] of syncs) { assert.deepEqual(validateSync(s, f), [], n); assert.deepEqual(syncSchemaErrorsAjv(s), [], n); }
   for (const [n, b] of beatFiles) { assert.deepEqual(validateBeats(b), [], n); assert.deepEqual(beatsSchemaErrorsAjv(b), [], n); }
 });
+test('the rig file example is valid, and a mutated one gets the same verdict from both', () => {
+  const rig = load(path.join(ROOT, 'examples/rig-file.json'));
+  assert.deepEqual(validateRig(rig), []);
+  assert.deepEqual(rigSchemaErrorsAjv(rig), []);
+  const paths = [];
+  const walk = (o, p) => { if (o && typeof o === 'object') for (const k of Object.keys(o)) { paths.push([...p, k]); walk(o[k], [...p, k]); } };
+  walk(rig, []);
+  for (const p of paths) for (const v of [undefined, null, -1, 1.5, '', 'x', [], {}, true]) {
+    const c = JSON.parse(JSON.stringify(rig));
+    let o = c;
+    for (const k of p.slice(0, -1)) o = o[k];
+    if (v === undefined && Array.isArray(o)) continue;
+    if (v === undefined) delete o[p.at(-1)]; else o[p.at(-1)] = v;
+    agree(`rig ${p.join('.')}=${JSON.stringify(v)}`, rigSchemaErrors(c), rigSchemaErrorsAjv(c));
+  }
+});
+
 test('every invalid case is refused by both', () => {
   for (const f of invalid) {
     const doc = load(path.join(ROOT, 'conformance/invalid', f));
     if (f.startsWith('beats-')) { assert.ok(validateBeats(doc).length, f); if (f !== 'beats-time-not-increasing.json') assert.ok(beatsSchemaErrorsAjv(doc).length, f); }
     else if (f.startsWith('sync-')) { assert.ok(validateSync(doc, f === 'sync-anchor-mismatch.json' ? 'gp5' : undefined).length, f); assert.ok(syncSchemaErrorsAjv(doc).length || ['sync-anchor-mismatch.json', 'sync-numbers-not-increasing.json'].includes(f), f); }
+    else if (f.startsWith('rig-')) { assert.ok(validateRig(doc).length, f); }
     else { assert.ok(validateManifest(doc).length, f); }
   }
 });

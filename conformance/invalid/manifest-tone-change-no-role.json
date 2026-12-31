@@ -1,0 +1,90 @@
+{
+  "format": "mpak",
+  "version": 1,
+  "scores": [
+    {
+      "id": "main",
+      "path": "score/song.gp5",
+      "format": "gp5",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "toneChanges": [
+        {
+          "bar": 0
+        },
+        {
+          "bar": 32,
+          "role": "rhythm"
+        },
+        {
+          "bar": 48,
+          "role": "lead"
+        }
+      ]
+    }
+  ],
+  "id": "6f1f3c0e-8a4b-4d7e-9a57-2f0f3b1c9d10",
+  "rigs": [
+    {
+      "id": "live",
+      "name": "Live",
+      "tones": [
+        {
+          "role": "clean",
+          "name": "Clean",
+          "amp": {
+            "format": "nam",
+            "path": "rig/clean.nam",
+            "sha256": "0089d9f0ab6add247997e16e688b7ee355c50c58b1069ee1a907485b40ac0eff"
+          },
+          "post": [
+            {
+              "type": "chorus",
+              "params": {
+                "rateHz": 1.5,
+                "depthMs": 1,
+                "mix": 0.5
+              }
+            },
+            {
+              "type": "reverb"
+            }
+          ]
+        },
+        {
+          "role": "rhythm",
+          "name": "Rhythm",
+          "amp": {
+            "format": "nam",
+            "path": "rig/high-gain.nam",
+            "sha256": "c8a47c4b478500c7dee22f299452643199defce7660c19c877eb030b5c3f35e9"
+          },
+          "driveDb": 3,
+          "gateDb": -55,
+          "pre": [
+            {
+              "type": "compressor",
+              "on": false,
+              "params": {
+                "ratio": 4
+              }
+            }
+          ]
+        },
+        {
+          "role": "lead",
+          "name": "Lead",
+          "post": [
+            {
+              "type": "delay",
+              "params": {
+                "leftMs": 375,
+                "rightMs": 500,
+                "mix": 0.3
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

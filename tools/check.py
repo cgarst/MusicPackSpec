@@ -6,12 +6,16 @@ Usage: python3 tools/check.py        (needs the `jsonschema` package)
 """
 import json, sys, glob, os
 from jsonschema import Draft202012Validator
+from referencing import Registry, Resource
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 load = lambda p: json.load(open(p))
 manifest_v = Draft202012Validator(load(f"{ROOT}/schema/manifest.schema.json"))
 sync_v = Draft202012Validator(load(f"{ROOT}/schema/sync.schema.json"))
 beats_v = Draft202012Validator(load(f"{ROOT}/schema/beats.schema.json"))
+# The rig schema refers to the manifest schema's $defs
+registry = Registry().with_resource("urn:mpak:schema:manifest:1", Resource.from_contents(load(f"{ROOT}/schema/manifest.schema.json")))
+rig_v = Draft202012Validator(load(f"{ROOT}/schema/rig.schema.json"), registry=registry)
 ANCHOR = {"gp3": "bar", "gp4": "bar", "gp5": "bar", "gp": "bar", "gpx": "bar", "musicxml": "bar", "mxl": "bar",
           "mscz": "bar", "alphatex": "bar", "midi": "tick", "abc": "text", "pdf": "pdf", "txt": "text"}
 
@@ -71,6 +75,21 @@ def rule_errors_manifest(m):
     return errs
 
 
+def rule_errors_rigs(rigs):
+    ids = [g.get("id") for g in rigs]
+    return [] if len(ids) == len(set(ids)) else ["duplicate rig ids"]
+
+
+def rule_errors_tones(m):
+    errs = []
+    for t in m.get("scores", []):
+        for x in [t, *t.get("alternates", [])]:
+            bars = [c["bar"] for c in x.get("toneChanges", [])]
+            if any(b <= a for a, b in zip(bars, bars[1:])):
+                errs.append(f"{x.get('id')}.toneChanges: bars must be in ascending order, each once")
+    return errs
+
+
 def rule_errors_beats(b):
     errs = []
     for k in ("beats", "sections"):
@@ -96,7 +115,7 @@ bad = 0
 for mp in sorted(glob.glob(f"{ROOT}/examples/*/manifest.json")):
     d = os.path.dirname(mp)
     m = load(mp)
-    errs = schema_errors(manifest_v, m) + rule_errors_manifest(m)
+    errs = schema_errors(manifest_v, m) + rule_errors_manifest(m) + rule_errors_rigs(m.get("rigs", [])) + rule_errors_tones(m)
     fmt = {t["id"]: t["format"] for t in m.get("scores", [])}
     for r in m.get("recordings", []):
         for sid, rel in r.get("sync", {}).items():
@@ -124,13 +143,21 @@ for mp in sorted(glob.glob(f"{ROOT}/examples/*/manifest.json")):
         print("     ", e)
     bad += bool(errs)
 
+for p in sorted(glob.glob(f"{ROOT}/examples/rig-file.json")):
+    r = load(p)
+    errs = schema_errors(rig_v, r) or rule_errors_rigs(r["rigs"])
+    print(("FAIL " if errs else "ok   ") + os.path.relpath(p, ROOT))
+    for e in errs:
+        print("     ", e)
+    bad += bool(errs)
+
 for p in sorted(glob.glob(f"{ROOT}/conformance/invalid/*.json")):
     name = os.path.basename(p)
-    v = sync_v if name.startswith("sync-") else beats_v if name.startswith("beats-") else manifest_v
+    v = rig_v if name.startswith("rig-") else sync_v if name.startswith("sync-") else beats_v if name.startswith("beats-") else manifest_v
     doc = load(p)
     errs = schema_errors(v, doc)
     if not errs and name.startswith("manifest-"):
-        errs = rule_errors_manifest(doc)
+        errs = rule_errors_manifest(doc) + rule_errors_rigs(doc.get("rigs", [])) + rule_errors_tones(doc)
     if not errs and name.startswith("beats-"):
         errs = rule_errors_beats(doc)
     if not errs and name.startswith("sync-"):

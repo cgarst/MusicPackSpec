@@ -14,6 +14,7 @@ The file is a ZIP archive of ordinary files, so any language can read and write 
 |---|---|
 | [`SPEC.md`](SPEC.md) | The specification |
 | [`schema/manifest.schema.json`](schema/manifest.schema.json) | JSON Schema for `manifest.json` |
+| [`schema/rig.schema.json`](schema/rig.schema.json) | JSON Schema for `rig.json` of a rig file |
 | [`schema/sync.schema.json`](schema/sync.schema.json) | JSON Schema for sync files |
 | [`examples/`](examples) | Unpacked example archives (manifest and sync files) |
 | [`conformance/invalid/`](conformance/invalid) | Documents that must be rejected |

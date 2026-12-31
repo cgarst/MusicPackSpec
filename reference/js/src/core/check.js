@@ -104,6 +104,40 @@ function checkRecording(r, at, ck) {
   if ('syncOffsetMs' in r) ck(`${at}`, 'syncFrom' in r, 'syncOffsetMs requires syncFrom');
 }
 
+function checkEffect(e, at, ck) {
+  if (!ck(at, isObj(e), 'must be an object')) return;
+  ck(`${at}/type`, isStr(e.type) && e.type.length > 0, 'is required and must be a non-empty string');
+  if ('on' in e) ck(`${at}/on`, typeof e.on === 'boolean', 'must be a boolean');
+  if ('params' in e) ck(`${at}/params`, isObj(e.params) && Object.values(e.params).every(isNum), 'must be an object of numbers');
+}
+
+function checkRig(g, at, ck) {
+  if (!ck(at, isObj(g), 'must be an object')) return;
+  ck(`${at}/id`, isStr(g.id) && ID.test(g.id), 'is required and must be an id');
+  ck(`${at}/name`, isStr(g.name) && g.name.length > 0, 'is required and must be a non-empty string');
+  if ('provenance' in g) checkProvenance(g.provenance, `${at}/provenance`, ck);
+  if (!ck(`${at}/tones`, Array.isArray(g.tones) && g.tones.length > 0, 'is required and must be a non-empty array')) return;
+  g.tones.forEach((t, i) => {
+    const p = `${at}/tones/${i}`;
+    if (!ck(p, isObj(t), 'must be an object')) return;
+    ck(`${p}/role`, isStr(t.role) && t.role.length > 0, 'is required and must be a non-empty string');
+    if ('name' in t) ck(`${p}/name`, isStr(t.name) && t.name.length > 0, 'must be a non-empty string');
+    if ('amp' in t && ck(`${p}/amp`, isObj(t.amp), 'must be an object')) {
+      const a = t.amp;
+      ck(`${p}/amp/format`, isStr(a.format) && a.format.length > 0, 'is required and must be a non-empty string');
+      ck(`${p}/amp/path`, isStr(a.path) && PATH.test(a.path), 'is required and must be an archive path');
+      ck(`${p}/amp/sha256`, isStr(a.sha256) && SHA.test(a.sha256), 'is required and must be lowercase hex sha256');
+      if ('size' in a) ck(`${p}/amp/size`, isInt(a.size) && a.size >= 0, 'must be an integer >= 0');
+      if ('name' in a) ck(`${p}/amp/name`, isStr(a.name) && a.name.length > 0, 'must be a non-empty string');
+      if ('provenance' in a) checkProvenance(a.provenance, `${p}/amp/provenance`, ck);
+    }
+    if ('gateDb' in t) ck(`${p}/gateDb`, isNum(t.gateDb) && t.gateDb <= 0, 'must be a number <= 0');
+    for (const k of ['driveDb', 'levelDb']) if (k in t) ck(`${p}/${k}`, isNum(t[k]), 'must be a number');
+    for (const k of ['pre', 'post'])
+      if (k in t && ck(`${p}/${k}`, Array.isArray(t[k]), 'must be an array')) t[k].forEach((e, j) => checkEffect(e, `${p}/${k}/${j}`, ck));
+  });
+}
+
 function checkScore(t, at, ck) {
   if (!ck(at, isObj(t), 'must be an object')) return;
   ck(`${at}/id`, isStr(t.id) && ID.test(t.id), 'is required and must be an id');
@@ -123,6 +157,14 @@ function checkScore(t, at, ck) {
   if ('pages' in t) ck(`${at}/pages`, isInt(t.pages) && t.pages >= 1, 'must be an integer >= 1');
   if ('startPage' in t) ck(`${at}/startPage`, isInt(t.startPage) && t.startPage >= 1, 'must be an integer >= 1');
   if ('endPage' in t) ck(`${at}/endPage`, isInt(t.endPage) && t.endPage >= 1, 'must be an integer >= 1');
+  if ('toneChanges' in t && ck(`${at}/toneChanges`, Array.isArray(t.toneChanges), 'must be an array')) {
+    t.toneChanges.forEach((c, i) => {
+      const p = `${at}/toneChanges/${i}`;
+      if (!ck(p, isObj(c), 'must be an object')) return;
+      ck(`${p}/bar`, isInt(c.bar) && c.bar >= 0, 'is required and must be an integer >= 0');
+      ck(`${p}/role`, isStr(c.role) && c.role.length > 0, 'is required and must be a non-empty string');
+    });
+  }
   if ('instruments' in t && ck(`${at}/instruments`, Array.isArray(t.instruments), 'must be an array')) {
     t.instruments.forEach((ins, i) => {
       const p = `${at}/instruments/${i}`;
@@ -175,8 +217,32 @@ export function manifestSchemaErrors(m) {
         t.alternates.forEach((a, j) => checkScore(a, `/scores/${i}/alternates/${j}`, ck));
     });
   }
+  if ('rigs' in m && ck('/rigs', Array.isArray(m.rigs), 'must be an array')) m.rigs.forEach((g, i) => checkRig(g, `/rigs/${i}`, ck));
   if ('recordings' in m && ck('/recordings', Array.isArray(m.recordings), 'must be an array')) m.recordings.forEach((r, i) => checkRecording(r, `/recordings/${i}`, ck));
   return errs;
+}
+
+function rigRuleErrors(rigs) {
+  return new Set(rigs.map((g) => g.id)).size === rigs.length ? [] : ['duplicate rig ids'];
+}
+
+/** Structure errors in a rig file's rig.json, as strings. Empty when it matches schema/rig.schema.json. */
+export function rigSchemaErrors(r) {
+  const errs = [], ck = ctx(errs, '');
+  if (!ck('<root>', isObj(r), 'must be an object')) return errs;
+  ck('/format', r.format === 'mrig', 'must be "mrig"');
+  ck('/version', r.version === 1, 'must be 1');
+  if ('generator' in r && ck('/generator', isObj(r.generator), 'must be an object')) {
+    ck('/generator/name', isStr(r.generator.name) && r.generator.name.length > 0, 'is required and must be a non-empty string');
+    if ('version' in r.generator) ck('/generator/version', isStr(r.generator.version), 'must be a string');
+  }
+  if (ck('/rigs', Array.isArray(r.rigs) && r.rigs.length > 0, 'is required and must be a non-empty array')) r.rigs.forEach((g, i) => checkRig(g, `/rigs/${i}`, ck));
+  return errs;
+}
+
+export function validateRig(r) {
+  const errs = rigSchemaErrors(r);
+  return errs.length ? errs : rigRuleErrors(r.rigs);
 }
 
 /** Rules a JSON Schema cannot express: unique ids, references, sync chains, cross-field page bounds. */
@@ -195,6 +261,9 @@ export function manifestRuleErrors(m) {
     }
   }
   if (new Set(allIds).size !== allIds.length) errs.push('duplicate score or alternate ids');
+  for (const t of scores) for (const x of [t, ...(t.alternates || [])])
+    if ((x.toneChanges || []).some((c, i, all) => i && c.bar <= all[i - 1].bar)) errs.push(`${x.id}.toneChanges: bars must be in ascending order, each once`);
+  errs.push(...rigRuleErrors(m.rigs || []));
   const stemIds = recs.flatMap((r) => (Array.isArray(r.stems) ? r.stems : []).map((s) => s && s.id));
   const ids = recs.map((r) => r.id);
   if (new Set([...ids, ...stemIds]).size !== ids.length + stemIds.length) errs.push('duplicate recording or stem ids');

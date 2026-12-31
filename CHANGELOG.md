@@ -2,6 +2,10 @@
 
 ## Version 1
 
+- Added `cab` to a tone (section 15.2): the impulse response of a speaker cabinet (`wav`), under `rig/`, applied after
+  the amplifier, for captures that do not include one. Optional and ignorable by older readers, so there is no new
+  version. Added it to the examples `rig` and `rig-file.json`, and two invalid cases.
+
 - Added rigs and tone changes (section 15). `rigs` in the manifest holds guitar sounds: tones with a `role` (`clean`,
   `rhythm`, `lead`), an amplifier capture under `rig/` (`nam`) and the effects before and after it, with the effect
   types and their parameters defined. `toneChanges` on a score says at which bar to change role. A rig file (`.mrig`,

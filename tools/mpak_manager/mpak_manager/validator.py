@@ -263,23 +263,24 @@ def validate_package(pkg: MpakPackage, schemas: SchemaRegistry, verify_hashes: b
                             )
                         )
 
-    # Amplifier captures of the rigs (SPEC section 15.2)
+    # Amplifier captures and cabinet responses of the rigs (SPEC section 15.2)
     for i, g in enumerate(m.get("rigs", []) if isinstance(m.get("rigs"), list) else []):
         for j, tone in enumerate(g.get("tones", []) if isinstance(g, dict) and isinstance(g.get("tones"), list) else []):
-            amp = tone.get("amp") if isinstance(tone, dict) else None
-            path = amp.get("path") if isinstance(amp, dict) else None
-            if not isinstance(path, str):
-                continue
-            loc = f"manifest/rigs/{i}/tones/{j}/amp"
-            if not pkg.has_entry(path):
-                issues.append(ValidationIssue("error", loc, f"Missing capture file in archive: {path}"))
-                continue
-            if isinstance(amp.get("size"), int) and pkg.entry_size(path) != amp["size"]:
-                issues.append(ValidationIssue("warning", loc, f"Capture size differs from the manifest: {path}"))
-            elif verify_hashes and isinstance(amp.get("sha256"), str):
-                actual = pkg.entry_sha256(path)
-                if actual and actual != amp["sha256"]:
-                    issues.append(ValidationIssue("warning", loc, f"Capture sha256 differs from the manifest: {path}"))
+            for key, what in (("amp", "Capture"), ("cab", "Cabinet response")):
+                item = tone.get(key) if isinstance(tone, dict) else None
+                path = item.get("path") if isinstance(item, dict) else None
+                if not isinstance(path, str):
+                    continue
+                loc = f"manifest/rigs/{i}/tones/{j}/{key}"
+                if not pkg.has_entry(path):
+                    issues.append(ValidationIssue("error", loc, f"Missing {what.lower()} file in archive: {path}"))
+                    continue
+                if isinstance(item.get("size"), int) and pkg.entry_size(path) != item["size"]:
+                    issues.append(ValidationIssue("warning", loc, f"{what} size differs from the manifest: {path}"))
+                elif verify_hashes and isinstance(item.get("sha256"), str):
+                    actual = pkg.entry_sha256(path)
+                    if actual and actual != item["sha256"]:
+                        issues.append(ValidationIssue("warning", loc, f"{what} sha256 differs from the manifest: {path}"))
 
     # Sizes and hashes the manifest states for scores, audio files, and sync and beat files (SPEC section 4, "Integrity").
     # A mismatch is a warning, as for a score's sha256.

@@ -68,7 +68,7 @@ score/<name>      the score files, byte for byte as supplied (a score that uses 
 audio/<name>      optional audio files
 sync/<name>.json  optional sync files (section 9)
 beats/<name>.json optional beat files (section 7, "Beat file")
-rig/<name>        optional amplifier captures of the rigs (section 15)
+rig/<name>        optional amplifier captures and cabinet responses of the rigs (section 15)
 x-<name>/...      optional extension files of one application (section 13.1)
 ```
 
@@ -1070,7 +1070,7 @@ A reader MUST protect against:
   and prefer `https`. An `http` source is not encrypted or authenticated, so a reader SHOULD tell the user before it loads
   one, and MAY refuse it.
 - **Captures.** A capture is data from a stranger. Parse it with limits, do not run anything from it, and a reader MAY
-  refuse one over 32 MiB.
+  refuse one over 32 MiB. A cabinet response is also data from a stranger: a reader MAY refuse one over 1 MiB.
 - **Hash mismatch.** A `sha256` that does not match is a warning, not proof of tampering. A hash is not a signature, and
   it does not show who wrote the file.
 
@@ -1115,7 +1115,7 @@ file without a new version and without breaking other readers.
   no right to them. Writers and distributors are responsible for having the right to include what they include. A file
   can refer to a recording (`youtube`, `url`, `external`) instead of carrying it. A writer SHOULD do that when it does
   not hold the rights to the audio. `provenance` (section 6.5) records where something came from, as the writer says. It is
-  not a grant or a statement of rights. The same applies to the amplifier captures of a rig (section 15): many are
+  not a grant or a statement of rights. The same applies to the amplifier captures and cabinet responses of a rig (section 15): many are
   offered on terms that do not allow passing them on.
 - **Patents.** The authors will not assert patent claims against an implementation of this specification as published.
 - **Names.** "Music Pack" and the `.mpak` extension may be used freely to describe files and software that follow
@@ -1158,7 +1158,7 @@ or the player's tuning: those belong to the person playing and their equipment.
 
 ### 15.2 Tones
 
-The signal goes through `gateDb`, then `driveDb`, then the `pre` effects, the `amp`, `levelDb` and the `post` effects.
+The signal goes through `gateDb`, then `driveDb`, then the `pre` effects, the `amp`, the `cab`, `levelDb` and the `post` effects.
 A pitch shift for tuning, if a reader has one, comes before all of these.
 
 | Field | Type | Required | Meaning |
@@ -1166,6 +1166,7 @@ A pitch shift for tuning, if a reader has one, comes before all of these.
 | `role` | string | yes | What the tone is for. An open vocabulary. Defined: `clean`, `rhythm`, `lead`. Tone changes name a role (section 15.4). When several tones of a rig have one role, a reader uses the first. |
 | `name` | string | no | Name for display, 1 or more characters. |
 | `amp` | object | no | The amplifier capture (below). Without it the signal goes from `pre` to `post` directly. |
+| `cab` | object | no | The speaker cabinet's impulse response (below), applied after the amplifier. |
 | `gateDb` | number, at most 0 | no | Threshold of the noise gate on the calibrated input, in dBFS. Default -60. |
 | `driveDb` | number | no | Gain into the effects and the amplifier, after calibration. More is more drive. Default 0. |
 | `levelDb` | number | no | Gain after the amplifier, after any loudness matching that the reader applies between captures. Default 0. |
@@ -1183,8 +1184,19 @@ A pitch shift for tuning, if a reader has one, comes before all of these.
 | `name` | string | no | Name for display, 1 or more characters. |
 | `provenance` | object | no | Where the capture came from (section 6.5). |
 
-A capture SHOULD include the speaker cabinet: this specification defines no separate cabinet response. A file MAY carry
-a rig without its captures, by leaving out `amp`, so that the reader's own captures can be chosen.
+`cab` describes an impulse response that the archive holds, under `rig/`. It has the same fields as `amp`: `format`,
+`path`, `sha256`, `size`, `name` and `provenance`, with `format`, `path` and `sha256` required. `format` is an open
+vocabulary. Defined: `wav` (a WAV file of PCM or floating-point samples). A reader that does not know the value treats
+the tone as having no `cab`, and says so.
+
+The response SHOULD be mono; a reader uses the first channel of one that is not. A reader resamples it to the rate it
+runs at. A reader MAY use only the start of a long response, and SHOULD use at least the first 40 ms. It SHOULD match
+loudness between responses, as it does between captures.
+
+A tone whose capture already includes the cabinet SHOULD NOT have a `cab`. A tone without `amp` MAY have one.
+
+A file MAY carry a rig without its captures and responses, by leaving out `amp` and `cab`, so that the reader's own can
+be chosen.
 
 ### 15.3 Effects
 
@@ -1240,7 +1252,7 @@ provisional) is a ZIP archive with the container rules of section 3:
 
 ```
 rig.json      { "format": "mrig", "version": 1, "rigs": [ ... ] }
-rig/<name>    the captures that the rigs name
+rig/<name>    the captures and cabinet responses that the rigs name
 ```
 
 `rigs` has the form of section 15.1 and holds at least one rig. A rig with one tone is how a single sound is shared.
@@ -1251,5 +1263,5 @@ Sections 12 and 13 apply to a rig file as they do to a pack.
 
 - A reader MUST NOT replace a person's own rig or change the sound they are using because a file holds a rig. It MAY
   offer to add the rig.
-- A writer SHOULD include rigs or captures only when the person asks for it. A capture often has terms that limit passing
+- A writer SHOULD include rigs, captures or cabinet responses only when the person asks for it. These often have terms that limit passing
   it on (section 14).

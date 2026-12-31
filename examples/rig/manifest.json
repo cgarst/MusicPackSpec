@@ -59,6 +59,11 @@
             "path": "rig/high-gain.nam",
             "sha256": "c8a47c4b478500c7dee22f299452643199defce7660c19c877eb030b5c3f35e9"
           },
+          "cab": {
+            "format": "wav",
+            "path": "rig/cabinet.wav",
+            "sha256": "a6e42a44e79e131a63d2de54e7ecc391d7cd489abd78ddb7023a2a318450a550"
+          },
           "driveDb": 3,
           "gateDb": -55,
           "pre": [

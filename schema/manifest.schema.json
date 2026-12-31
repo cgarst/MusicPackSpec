@@ -191,6 +191,18 @@
             "provenance": { "$ref": "#/$defs/provenance" }
           }
         },
+        "cab": {
+          "type": "object",
+          "required": ["format", "path", "sha256"],
+          "properties": {
+            "format": { "type": "string", "minLength": 1, "description": "Open vocabulary. Defined: wav." },
+            "path": { "$ref": "#/$defs/archivePath" },
+            "sha256": { "$ref": "#/$defs/sha256" },
+            "size": { "$ref": "#/$defs/size" },
+            "name": { "type": "string", "minLength": 1 },
+            "provenance": { "$ref": "#/$defs/provenance" }
+          }
+        },
         "gateDb": { "type": "number", "maximum": 0 },
         "driveDb": { "type": "number" },
         "levelDb": { "type": "number" },

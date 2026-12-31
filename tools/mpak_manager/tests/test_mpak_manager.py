@@ -71,7 +71,7 @@ class TestSchemaAndValidator(unittest.TestCase):
             errors = [i for i in issues if i.severity == "error"]
             # Examples in repo omit dummy binary score/audio files; filter missing-file errors only if file absent on disk
             non_dummy_errors = [
-                e for e in errors if "Missing score file" not in e.message and "Missing capture file" not in e.message and "missing audio file" not in e.message
+                e for e in errors if "Missing score file" not in e.message and "Missing capture file" not in e.message and "Missing cabinet response file" not in e.message and "missing audio file" not in e.message
             ]
             self.assertEqual(non_dummy_errors, [], f"{ex.name} failed: {non_dummy_errors}")
             checked += 1

@@ -19,7 +19,7 @@ reference/js/bin/mpak.js pack <folder> out.mpak`. The tool sets the hashes of th
 | `guitar-only` | Guitar-only audio with no mix, and its own sync. |
 | `pdf` | A PDF score with page and position sync, and a manual instrument tuning. |
 | `text` | A text score with line and column sync. |
-| `rig` | Guitar rigs with amplifier captures and effects, and tone changes on the score (section 15). |
+| `rig` | Guitar rigs with amplifier captures, a cabinet response and effects, and tone changes on the score (section 15). |
 | `rig-file.json` | The `rig.json` of a rig file: a rig shared without a song (section 15.5). |
 | `musicxml` | A MusicXML score with bar sync, and a repeated pass (`occurrence` 1). |
 | `multi-score` | Two scores, a Guitar Pro file and a PDF, each with its own sync for one recording, and an easy alternate that reuses the Guitar Pro sync. |

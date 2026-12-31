@@ -122,14 +122,16 @@ function checkRig(g, at, ck) {
     if (!ck(p, isObj(t), 'must be an object')) return;
     ck(`${p}/role`, isStr(t.role) && t.role.length > 0, 'is required and must be a non-empty string');
     if ('name' in t) ck(`${p}/name`, isStr(t.name) && t.name.length > 0, 'must be a non-empty string');
-    if ('amp' in t && ck(`${p}/amp`, isObj(t.amp), 'must be an object')) {
-      const a = t.amp;
-      ck(`${p}/amp/format`, isStr(a.format) && a.format.length > 0, 'is required and must be a non-empty string');
-      ck(`${p}/amp/path`, isStr(a.path) && PATH.test(a.path), 'is required and must be an archive path');
-      ck(`${p}/amp/sha256`, isStr(a.sha256) && SHA.test(a.sha256), 'is required and must be lowercase hex sha256');
-      if ('size' in a) ck(`${p}/amp/size`, isInt(a.size) && a.size >= 0, 'must be an integer >= 0');
-      if ('name' in a) ck(`${p}/amp/name`, isStr(a.name) && a.name.length > 0, 'must be a non-empty string');
-      if ('provenance' in a) checkProvenance(a.provenance, `${p}/amp/provenance`, ck);
+    // A capture and a cabinet response are named the same way
+    for (const k of ['amp', 'cab']) {
+      if (!(k in t) || !ck(`${p}/${k}`, isObj(t[k]), 'must be an object')) continue;
+      const a = t[k];
+      ck(`${p}/${k}/format`, isStr(a.format) && a.format.length > 0, 'is required and must be a non-empty string');
+      ck(`${p}/${k}/path`, isStr(a.path) && PATH.test(a.path), 'is required and must be an archive path');
+      ck(`${p}/${k}/sha256`, isStr(a.sha256) && SHA.test(a.sha256), 'is required and must be lowercase hex sha256');
+      if ('size' in a) ck(`${p}/${k}/size`, isInt(a.size) && a.size >= 0, 'must be an integer >= 0');
+      if ('name' in a) ck(`${p}/${k}/name`, isStr(a.name) && a.name.length > 0, 'must be a non-empty string');
+      if ('provenance' in a) checkProvenance(a.provenance, `${p}/${k}/provenance`, ck);
     }
     if ('gateDb' in t) ck(`${p}/gateDb`, isNum(t.gateDb) && t.gateDb <= 0, 'must be a number <= 0');
     for (const k of ['driveDb', 'levelDb']) if (k in t) ck(`${p}/${k}`, isNum(t[k]), 'must be a number');

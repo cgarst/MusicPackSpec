@@ -140,7 +140,7 @@ def convert(src: str) -> str:
         if in_code:
             out.append(line)
             continue
-        m = re.match(r"^(#{2,3}) (?:(\d+)(?:\.(\d+))? ?\.? )?(.*)$", line)
+        m = re.match(r"^(#{2,4}) (?:(\d+)(?:\.(\d+))? ?\.? )?(.*)$", line)
         if m:
             hashes, major, minor, title = m.groups()
             title = title.strip()

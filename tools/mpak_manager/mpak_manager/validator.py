@@ -84,6 +84,26 @@ def rule_errors_manifest(m: dict[str, Any]) -> list[ValidationIssue]:
             issues.append(ValidationIssue("error", loc, f"duplicate score or alternate id: {sid}"))
         seen_sids.add(sid)
 
+    for i, t in enumerate(scores):
+        if not isinstance(t, dict):
+            continue
+        alts = t.get("alternates") if isinstance(t.get("alternates"), list) else []
+        for x, loc in [(t, f"manifest/scores/{i}")] + [(a, f"manifest/scores/{i}/alternates/{j}") for j, a in enumerate(alts)]:
+            changes = x.get("toneChanges") if isinstance(x, dict) else None
+            bars = [c["bar"] for c in changes if isinstance(c, dict) and isinstance(c.get("bar"), int)] if isinstance(changes, list) else []
+            if any(b <= a for a, b in zip(bars, bars[1:])):
+                issues.append(
+                    ValidationIssue("error", f"{loc}/toneChanges", f"{x.get('id')}.toneChanges: bars must be in ascending order, each once")
+                )
+
+    seen_gids: set[Any] = set()
+    for i, g in enumerate(m.get("rigs", []) if isinstance(m.get("rigs"), list) else []):
+        if not isinstance(g, dict) or not isinstance(g.get("id"), str):
+            continue
+        if g["id"] in seen_gids:
+            issues.append(ValidationIssue("error", f"manifest/rigs/{i}", f"duplicate rig id: {g['id']}"))
+        seen_gids.add(g["id"])
+
     rec_ids = [r.get("id") for r in recs if isinstance(r, dict)]
     stem_ids = {
         s.get("id")
@@ -242,6 +262,24 @@ def validate_package(pkg: MpakPackage, schemas: SchemaRegistry, verify_hashes: b
                                 f"Score sha256 mismatch for {path} (expected {item['sha256'][:12]}…, got {actual[:12]}…)",
                             )
                         )
+
+    # Amplifier captures of the rigs (SPEC section 15.2)
+    for i, g in enumerate(m.get("rigs", []) if isinstance(m.get("rigs"), list) else []):
+        for j, tone in enumerate(g.get("tones", []) if isinstance(g, dict) and isinstance(g.get("tones"), list) else []):
+            amp = tone.get("amp") if isinstance(tone, dict) else None
+            path = amp.get("path") if isinstance(amp, dict) else None
+            if not isinstance(path, str):
+                continue
+            loc = f"manifest/rigs/{i}/tones/{j}/amp"
+            if not pkg.has_entry(path):
+                issues.append(ValidationIssue("error", loc, f"Missing capture file in archive: {path}"))
+                continue
+            if isinstance(amp.get("size"), int) and pkg.entry_size(path) != amp["size"]:
+                issues.append(ValidationIssue("warning", loc, f"Capture size differs from the manifest: {path}"))
+            elif verify_hashes and isinstance(amp.get("sha256"), str):
+                actual = pkg.entry_sha256(path)
+                if actual and actual != amp["sha256"]:
+                    issues.append(ValidationIssue("warning", loc, f"Capture sha256 differs from the manifest: {path}"))
 
     # Sizes and hashes the manifest states for scores, audio files, and sync and beat files (SPEC section 4, "Integrity").
     # A mismatch is a warning, as for a score's sha256.

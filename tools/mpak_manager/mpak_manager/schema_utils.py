@@ -184,6 +184,8 @@ def item_label(item: Any, index: int) -> str:
                 if key == "id" and isinstance(item.get("format"), str) and item["format"].strip():
                     return f"{val} ({item['format']})"
                 return val
+        if "bar" in item and "role" in item:  # a tone change (SPEC section 15.4)
+            return f"bar {item['bar']}: {item['role']}"
         if "bar" in item:
             return f"bar {item['bar']} @ {item.get('timeMs', '?')} ms"
         if "tick" in item:

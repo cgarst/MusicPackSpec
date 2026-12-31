@@ -11,6 +11,7 @@ import zipfile
 from pathlib import Path
 
 from jsonschema import Draft202012Validator
+from referencing import Registry, Resource
 
 from mpak_manager.archive import MpakPackage, MpakSecurityError, sha256_bytes
 from mpak_manager.schema_utils import SchemaRegistry, resolve_schema
@@ -70,7 +71,7 @@ class TestSchemaAndValidator(unittest.TestCase):
             errors = [i for i in issues if i.severity == "error"]
             # Examples in repo omit dummy binary score/audio files; filter missing-file errors only if file absent on disk
             non_dummy_errors = [
-                e for e in errors if "Missing score file" not in e.message and "missing audio file" not in e.message
+                e for e in errors if "Missing score file" not in e.message and "Missing capture file" not in e.message and "missing audio file" not in e.message
             ]
             self.assertEqual(non_dummy_errors, [], f"{ex.name} failed: {non_dummy_errors}")
             checked += 1
@@ -80,6 +81,12 @@ class TestSchemaAndValidator(unittest.TestCase):
         manifest_v = Draft202012Validator(self.schemas.manifest)
         sync_v = Draft202012Validator(self.schemas.sync)
         beats_v = Draft202012Validator(self.schemas.beats)
+
+        manifest_res = Resource.from_contents(self.schemas.manifest)
+        rig_v = Draft202012Validator(
+            json.loads((REPO_ROOT / "schema" / "rig.schema.json").read_text(encoding="utf-8")),
+            registry=Registry().with_resource("urn:mpak:schema:manifest:1", manifest_res),
+        )
 
         invalid_files = sorted(glob.glob(str(REPO_ROOT / "conformance" / "invalid" / "*.json")))
         self.assertGreater(len(invalid_files), 20)
@@ -92,9 +99,32 @@ class TestSchemaAndValidator(unittest.TestCase):
                 errs = schema_errors(sync_v, doc, "sync") + rule_errors_sync(doc, "sync")
             elif p.name.startswith("beats-"):
                 errs = schema_errors(beats_v, doc, "beats") + rule_errors_beats(doc, "beats")
+            elif p.name.startswith("rig-"):
+                errs = schema_errors(rig_v, doc, "rig")
             else:
                 self.fail(f"Unknown conformance prefix: {p.name}")
             self.assertTrue(len(errs) > 0, f"Expected {p.name} to fail validation")
+
+
+    def test_rig_captures_are_checked(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            pack = Path(tmp)
+            data = b"capture"
+            amp = {"format": "nam", "path": "rig/a.nam", "sha256": sha256_bytes(data)}
+            manifest = json.loads((REPO_ROOT / "examples" / "rig" / "manifest.json").read_text(encoding="utf-8"))
+            manifest["rigs"] = [{"id": "live", "name": "Live", "tones": [{"role": "lead", "amp": amp}]}]
+            (pack / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+
+            def capture_issues() -> list[tuple[str, str]]:
+                issues = validate_package(MpakPackage.open(pack), self.schemas)
+                return [(i.severity, i.message) for i in issues if i.location == "manifest/rigs/0/tones/0/amp"]
+
+            self.assertEqual(capture_issues(), [("error", "Missing capture file in archive: rig/a.nam")])
+            (pack / "rig").mkdir()
+            (pack / "rig" / "a.nam").write_bytes(data)
+            self.assertEqual(capture_issues(), [])
+            (pack / "rig" / "a.nam").write_bytes(b"changed")
+            self.assertEqual(capture_issues(), [("warning", "Capture sha256 differs from the manifest: rig/a.nam")])
 
 
 class TestArchiveRoundTrip(unittest.TestCase):
